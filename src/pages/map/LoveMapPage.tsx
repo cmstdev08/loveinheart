@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPinned, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';

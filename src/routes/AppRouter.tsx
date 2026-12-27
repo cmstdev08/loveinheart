@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured, supabase } from '@/integrations/supabase/client';
@@ -8,10 +8,13 @@ import { useAutoLocationSync } from '@/hooks/useAutoLocationSync';
 import { useRealtimeCouple } from '@/hooks/useRealtimeCouple';
 import { AppShell } from '@/components/layout/AppShell';
 import { RomanticLoader } from '@/components/common/RomanticLoader';
-import { SetupEnvPage } from '@/pages/auth/SetupEnvPage';
-import { LoginPage } from '@/pages/auth/LoginPage';
-import { RegisterPage } from '@/pages/auth/RegisterPage';
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+
+const SetupEnvPage = lazy(() => import('@/pages/auth/SetupEnvPage').then((m) => ({ default: m.SetupEnvPage })));
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
 
 const HomePage = lazy(() => import('@/pages/home/HomePage').then((m) => ({ default: m.HomePage })));
 const CouplePage = lazy(() => import('@/pages/couple/CouplePage').then((m) => ({ default: m.CouplePage })));
@@ -43,6 +46,17 @@ export const AppRouter: React.FC = () => {
 
   const { user, isLoading } = useAuthStore();
 
+  // Prefetch main tabs in background when browser is idle
+  useEffect(() => {
+    if (!user) return;
+    const timer = setTimeout(() => {
+      import('@/pages/home/HomePage');
+      import('@/pages/chat/ChatPage');
+      import('@/pages/location/LocationPage');
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [user]);
+
   const { data: unreadCount = 0 } = useQuery({
     queryKey: ['notifications-unread', user?.id],
     enabled: Boolean(user?.id),
@@ -57,7 +71,11 @@ export const AppRouter: React.FC = () => {
   });
 
   if (!isSupabaseConfigured) {
-    return <SetupEnvPage />;
+    return (
+      <Suspense fallback={<RomanticLoader fullScreen />}>
+        <SetupEnvPage />
+      </Suspense>
+    );
   }
 
   if (isLoading) {
@@ -66,12 +84,14 @@ export const AppRouter: React.FC = () => {
 
   if (!user) {
     return (
-      <Routes>
-        <Route path="/auth/login" element={<LoginPage />} />
-        <Route path="/auth/register" element={<RegisterPage />} />
-        <Route path="/auth/forgot" element={<ForgotPasswordPage />} />
-        <Route path="*" element={<Navigate to="/auth/login" replace />} />
-      </Routes>
+      <Suspense fallback={<RomanticLoader fullScreen />}>
+        <Routes>
+          <Route path="/auth/login" element={<LoginPage />} />
+          <Route path="/auth/register" element={<RegisterPage />} />
+          <Route path="/auth/forgot" element={<ForgotPasswordPage />} />
+          <Route path="*" element={<Navigate to="/auth/login" replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 

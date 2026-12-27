@@ -73,11 +73,25 @@ export async function compressImage(file: File, maxDimension = 1600, quality = 0
   });
 }
 
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+
 export async function createSignedUrl(bucket: string, path: string | null | undefined, expiresIn = 3600): Promise<string | null> {
   if (!path) return null;
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
+
+  const cacheKey = `${bucket}:${path}`;
+  const cached = signedUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) {
+    return cached.url;
+  }
+
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresIn);
   if (error || !data?.signedUrl) return null;
+
+  signedUrlCache.set(cacheKey, {
+    url: data.signedUrl,
+    expiresAt: Date.now() + expiresIn * 1000,
+  });
   return data.signedUrl;
 }
 
