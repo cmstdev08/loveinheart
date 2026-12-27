@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Download, ImagePlus, LogOut, Moon, Smartphone, Sun } from 'lucide-react';
+import { BellRing, Camera, Download, ImagePlus, LogOut, Moon, Smartphone, Sun } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { authService } from '@/services/authService';
+import { requestSystemNotificationPermission, showSystemPhoneNotification } from '@/services/notificationService';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { uploadPrivateFile, validateMediaFile } from '@/utils/media';
@@ -253,6 +254,39 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
             />
           </label>
         </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-sm font-semibold flex items-center gap-2">
+          <BellRing className="h-4 w-4 text-rose-500" />
+          Thông báo màn hình điện thoại
+        </h2>
+        <p className="text-xs text-slate-500">
+          Nhận banner thông báo tin nhắn, cảnh báo vượt tốc độ, Love Touch và cảm xúc ngay trên màn hình khóa.
+        </p>
+        <Button
+          size="sm"
+          variant="soft"
+          onClick={async () => {
+            const ok = await requestSystemNotificationPermission();
+            if (ok) {
+              await showSystemPhoneNotification({
+                title: 'Love In Heart 💕',
+                body: 'Đã bật thông báo ra màn hình điện thoại thành công!',
+              });
+              addToast({ title: 'Đã bật thông báo hệ thống!', variant: 'love' });
+            } else {
+              addToast({
+                title: 'Chưa cấp quyền thông báo',
+                description: 'Hãy bật quyền Thông báo cho Love In Heart trong Cài đặt thiết bị/trình duyệt.',
+                variant: 'error',
+              });
+            }
+          }}
+        >
+          <BellRing className="h-4 w-4" />
+          Bật & thử thông báo màn hình
+        </Button>
       </Card>
 
       <Card className="space-y-3">

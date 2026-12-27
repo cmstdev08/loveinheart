@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useAuthSync } from '@/hooks/useAuthSync';
 import { useAutoLocationSync } from '@/hooks/useAutoLocationSync';
 import { useRealtimeCouple } from '@/hooks/useRealtimeCouple';
+import { ensureNotificationPermissionOnce } from '@/services/notificationService';
 import { AppShell } from '@/components/layout/AppShell';
 import { RomanticLoader } from '@/components/common/RomanticLoader';
 
@@ -46,9 +47,10 @@ export const AppRouter: React.FC = () => {
 
   const { user, isLoading } = useAuthStore();
 
-  // Prefetch main tabs in background when browser is idle
+  // Prefetch main tabs in background when browser is idle & request native notification permission
   useEffect(() => {
     if (!user) return;
+    ensureNotificationPermissionOnce();
     const timer = setTimeout(() => {
       import('@/pages/home/HomePage');
       import('@/pages/chat/ChatPage');

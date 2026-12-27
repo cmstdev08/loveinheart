@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { triggerHaptic } from '@/utils/haptics';
+import { showSystemPhoneNotification } from '@/services/notificationService';
 import type { LoveInteraction } from '@/types/database';
 
 export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<void>) {
@@ -79,8 +80,14 @@ export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
         (payload) => {
           queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
-          const n = payload.new as { title: string; body: string };
+          queryClient.invalidateQueries({ queryKey: ['notifications-unread', user.id] });
+          const n = payload.new as { title: string; body: string; action_url?: string | null };
           addToast({ title: n.title, description: n.body, variant: 'love' });
+          showSystemPhoneNotification({
+            title: n.title,
+            body: n.body,
+            url: n.action_url,
+          });
         }
       )
       .on(
