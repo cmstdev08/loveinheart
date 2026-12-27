@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Download, LogOut, Moon, Smartphone, Sun } from 'lucide-react';
+import { Camera, Download, ImagePlus, LogOut, Moon, Smartphone, Sun } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
-import { validateMediaFile } from '@/utils/media';
+import { uploadPrivateFile, validateMediaFile } from '@/utils/media';
 import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -79,6 +79,33 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
     if (user) {
       await supabase.from('user_settings').update({ theme_mode: mode }).eq('user_id', user.id);
     }
+  };
+
+  const changeAppPreset = async (preset: string) => {
+    if (!user) return;
+    await supabase
+      .from('user_settings')
+      .update({ app_theme_preset: preset, app_wallpaper_url: null })
+      .eq('user_id', user.id);
+    await onRefreshContext(user.id);
+    addToast({ title: 'Đã đổi nền ứng dụng!', variant: 'love' });
+  };
+
+  const handleAppWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    const err = validateMediaFile(file, 'image');
+    if (err) {
+      addToast({ title: err, variant: 'error' });
+      return;
+    }
+    const uploaded = await uploadPrivateFile({ bucket: 'avatars', folder: user.id, file, compress: true });
+    await supabase
+      .from('user_settings')
+      .update({ app_wallpaper_url: uploaded.path })
+      .eq('user_id', user.id);
+    await onRefreshContext(user.id);
+    addToast({ title: 'Đã cập nhật ảnh nền ứng dụng!', variant: 'love' });
   };
 
   const handleExport = async () => {
@@ -193,6 +220,39 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
         <p className="text-[11px] text-slate-500">
           Ngôn ngữ hiện tại: {userSettings?.language === 'en' ? 'English' : 'Tiếng Việt'}
         </p>
+
+        <div className="pt-3 border-t border-rose-100 dark:border-[#232926] space-y-2.5">
+          <p className="text-xs font-semibold flex items-center gap-1.5">
+            <ImagePlus className="h-4 w-4 text-rose-500" />
+            Background ứng dụng
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              { id: 'romantic-pink', label: 'Hồng Pastel' },
+              { id: 'sakura-blush', label: 'Hoa Anh Đào' },
+              { id: 'lavender-dream', label: 'Tím Mộng Mơ' },
+              { id: 'sunset-rose', label: 'Hoàng Hôn' },
+            ].map((p) => (
+              <Button
+                key={p.id}
+                size="sm"
+                variant={userSettings?.app_theme_preset === p.id ? 'primary' : 'secondary'}
+                onClick={() => changeAppPreset(p.id)}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+          <label className="block text-[11px] text-slate-500 pt-1">
+            Hoặc tải ảnh nền riêng cho toàn ứng dụng:
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleAppWallpaperUpload}
+              className="mt-1 block w-full text-xs"
+            />
+          </label>
+        </div>
       </Card>
 
       <Card className="space-y-3">

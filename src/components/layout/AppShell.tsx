@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -25,6 +25,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { Modal } from '@/components/ui/Modal';
 import { Avatar } from '@/components/common/Avatar';
 import { getDaysTogether } from '@/utils/date';
+import { createSignedUrl } from '@/utils/media';
 import { triggerHaptic } from '@/utils/haptics';
 
 interface AppShellProps {
@@ -39,9 +40,33 @@ export const AppShell: React.FC<AppShellProps> = ({
   onRefresh,
 }) => {
   const navigate = useNavigate();
-  const { isAdmin, profile, couple } = useAuthStore();
+  const { isAdmin, profile, couple, userSettings } = useAuthStore();
   const [hubOpen, setHubOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [appBgUrl, setAppBgUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const path = userSettings?.app_wallpaper_url;
+    if (!path) {
+      setAppBgUrl(null);
+      return;
+    }
+    createSignedUrl('avatars', path).then((url) => {
+      if (active) setAppBgUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userSettings?.app_wallpaper_url]);
+
+  const appPresetBg: Record<string, string> = {
+    'romantic-pink': 'bg-[#fff8fa] dark:bg-[#0e1110]',
+    'sakura-blush': 'bg-gradient-to-br from-[#ffe4e8] via-[#fff5f7] to-[#f6f4ff] dark:from-[#1f1016] dark:via-[#121016] dark:to-[#0e1110]',
+    'lavender-dream': 'bg-gradient-to-br from-[#f3e8ff] via-[#fff8fa] to-[#ffe4e8] dark:from-[#1a1226] dark:via-[#121016] dark:to-[#0e1110]',
+    'sunset-rose': 'bg-gradient-to-br from-[#ffedd5] via-[#ffe4e8] to-[#fce7f3] dark:from-[#231412] dark:via-[#1c1016] dark:to-[#0e1110]',
+  };
+  const activeBgClass = appPresetBg[userSettings?.app_theme_preset || 'romantic-pink'] || appPresetBg['romantic-pink'];
 
   const daysTogether = couple?.status === 'active' ? getDaysTogether(couple.start_date) : 0;
 
@@ -91,7 +116,13 @@ export const AppShell: React.FC<AppShellProps> = ({
     }`;
 
   return (
-    <div className="min-h-screen bg-[#fff8fa] dark:bg-[#0e1110] flex">
+    <div className={`min-h-screen relative flex ${activeBgClass}`}>
+      {appBgUrl && (
+        <div
+          className="fixed inset-0 z-0 bg-cover bg-center opacity-20 dark:opacity-15 pointer-events-none"
+          style={{ backgroundImage: `url(${appBgUrl})` }}
+        />
+      )}
       {/* Fernwhistle-style Clean Sidebar in Romantic Pink */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-rose-100 dark:border-[#232926] bg-[#fff5f7] dark:bg-[#111513] px-3 py-4 overflow-y-auto no-scrollbar">
         <button

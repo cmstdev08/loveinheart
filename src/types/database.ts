@@ -65,6 +65,8 @@ export interface CoupleSettings {
   couple_id: string;
   theme_preset: string;
   home_wallpaper_url: string | null;
+  chat_theme_preset?: string;
+  chat_wallpaper_url?: string | null;
   accent_color: string;
   home_layout: 'classic' | 'minimal' | 'polaroid';
   allow_location_history: boolean;
@@ -74,6 +76,8 @@ export interface UserSettings {
   id: string;
   user_id: string;
   theme_mode: 'light' | 'dark' | 'system';
+  app_theme_preset?: string;
+  app_wallpaper_url?: string | null;
   language: 'vi' | 'en';
   haptics_enabled: boolean;
   share_online_status: boolean;

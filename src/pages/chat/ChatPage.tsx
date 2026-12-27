@@ -5,6 +5,7 @@ import {
   Heart,
   Image as ImageIcon,
   Mic,
+  Palette,
   Pin,
   Reply,
   RotateCcw,
@@ -17,11 +18,12 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
-import { uploadPrivateFile, validateMediaFile } from '@/utils/media';
+import { uploadPrivateFile, validateMediaFile, createSignedUrl } from '@/utils/media';
 import { formatRelativeVi } from '@/utils/date';
 import { Avatar } from '@/components/common/Avatar';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { CrossCoupleChat } from './CrossCoupleChat';
 import type { ChatMessage } from '@/types/database';
 
@@ -29,7 +31,7 @@ const STICKERS = ['🥰', '😘', '🫂', '💐', '🍓', '🧸', '✨', '💍']
 const REACTIONS = ['❤️', '😘', '😂', '🥺', '🔥'];
 
 export const ChatPage: React.FC = () => {
-  const { user, partner, couple } = useAuthStore();
+  const { user, partner, couple, coupleSettings, setCoupleSettings } = useAuthStore();
   const { addToast } = useUiStore();
   const queryClient = useQueryClient();
 
@@ -37,6 +39,8 @@ export const ChatPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
+  const [bgModalOpen, setBgModalOpen] = useState(false);
+  const [chatBgUrl, setChatBgUrl] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -52,6 +56,62 @@ export const ChatPage: React.FC = () => {
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const coupleId = couple?.id;
+
+  useEffect(() => {
+    let active = true;
+    const path = coupleSettings?.chat_wallpaper_url;
+    if (!path) {
+      setChatBgUrl(null);
+      return;
+    }
+    createSignedUrl('chat-media', path).then((url) => {
+      if (active) setChatBgUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [coupleSettings?.chat_wallpaper_url]);
+
+  const selectChatPreset = async (preset: string) => {
+    if (!coupleId) return;
+    const { data } = await supabase
+      .from('couple_settings')
+      .update({ chat_theme_preset: preset, chat_wallpaper_url: null })
+      .eq('couple_id', coupleId)
+      .select()
+      .single();
+    if (data) setCoupleSettings(data);
+    setBgModalOpen(false);
+    addToast({ title: 'Đã đổi nền hộp thoại!', variant: 'love' });
+  };
+
+  const handleChatWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !coupleId) return;
+    const err = validateMediaFile(file, 'image');
+    if (err) {
+      addToast({ title: err, variant: 'error' });
+      return;
+    }
+    const uploaded = await uploadPrivateFile({ bucket: 'chat-media', folder: coupleId, file, compress: true });
+    const { data } = await supabase
+      .from('couple_settings')
+      .update({ chat_wallpaper_url: uploaded.path })
+      .eq('couple_id', coupleId)
+      .select()
+      .single();
+    if (data) setCoupleSettings(data);
+    setBgModalOpen(false);
+    addToast({ title: 'Đã đổi ảnh nền hộp thoại!', variant: 'love' });
+  };
+
+  const chatPresetClass: Record<string, string> = {
+    default: 'bg-[#fafaf9] dark:bg-[#0e1110]',
+    'soft-pink': 'bg-gradient-to-b from-[#fff1f3] to-[#ffe4e8] dark:from-[#1f1218] dark:to-[#140d11]',
+    lavender: 'bg-gradient-to-b from-[#f6f4ff] to-[#ede9fe] dark:from-[#171324] dark:to-[#100e18]',
+    'starry-night': 'bg-gradient-to-b from-[#0f172a] to-[#1e1b4b] text-white',
+  };
+  const activeChatBg = chatPresetClass[coupleSettings?.chat_theme_preset || 'default'] || chatPresetClass.default;
 
   const { data: messages = [] } = useQuery({
     queryKey: ['messages', coupleId],
@@ -355,12 +415,21 @@ export const ChatPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <button
-          onClick={() => setShowSearch((s) => !s)}
-          className="p-2 rounded-xl hover:bg-[#f5f6f4] dark:hover:bg-slate-800 text-slate-500"
-        >
-          <Search className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setBgModalOpen(true)}
+            title="Đổi nền hộp thoại"
+            className="p-2 rounded-xl hover:bg-rose-50 dark:hover:bg-slate-800 text-rose-500"
+          >
+            <Palette className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => setShowSearch((s) => !s)}
+            className="p-2 rounded-xl hover:bg-[#f5f6f4] dark:hover:bg-slate-800 text-slate-500"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {showSearch && (
@@ -384,7 +453,10 @@ export const ChatPage: React.FC = () => {
       )}
 
       {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fafaf9] dark:bg-[#0e1110]">
+      <div
+        className={`relative flex-1 overflow-y-auto p-4 space-y-3 bg-cover bg-center ${activeChatBg}`}
+        style={chatBgUrl ? { backgroundImage: `url(${chatBgUrl})` } : undefined}
+      >
         {filteredMessages.map((msg) => {
           const isMe = msg.sender_id === user?.id;
           return (
@@ -569,6 +641,39 @@ export const ChatPage: React.FC = () => {
       </form>
         </div>
       )}
+
+      <Modal open={bgModalOpen} onClose={() => setBgModalOpen(false)} title="Nền hộp thoại tình yêu">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { id: 'default', label: 'Mặc định', preview: 'bg-[#fafaf9]' },
+              { id: 'soft-pink', label: 'Hồng ngọt ngào', preview: 'bg-gradient-to-r from-[#fff1f3] to-[#fecdd6]' },
+              { id: 'lavender', label: 'Tím Lavender', preview: 'bg-gradient-to-r from-[#f6f4ff] to-[#ddd6fe]' },
+              { id: 'starry-night', label: 'Đêm sao', preview: 'bg-gradient-to-r from-[#0f172a] to-[#312e81]' },
+            ].map((p) => (
+              <button
+                key={p.id}
+                onClick={() => selectChatPreset(p.id)}
+                className="p-2.5 rounded-2xl border border-rose-100 dark:border-[#232926] text-left space-y-1.5 hover:border-rose-400"
+              >
+                <div className={`h-10 rounded-xl border border-black/5 ${p.preview}`} />
+                <p className="text-xs font-medium">{p.label}</p>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1.5 pt-2 border-t border-rose-100 dark:border-[#232926]">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              Hoặc chọn ảnh riêng làm nền chat
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleChatWallpaperUpload}
+              className="block w-full text-xs text-slate-500"
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
