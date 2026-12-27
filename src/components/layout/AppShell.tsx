@@ -22,6 +22,7 @@ import {
   Flame,
   Hourglass,
   History,
+  Smartphone,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { Modal } from '@/components/ui/Modal';
@@ -106,6 +107,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     { to: '/wishlist', icon: ListChecks, label: 'Mong muốn', color: 'bg-emerald-50 text-emerald-600' },
     { to: '/games', icon: Gamepad2, label: 'Mini Game', color: 'bg-purple-50 text-purple-600' },
     { to: '/couple', icon: Heart, label: 'Hồ sơ đôi', color: 'bg-rose-50 text-rose-600' },
+    { to: '/widgets', icon: Smartphone, label: 'Love Widget', color: 'bg-pink-50 text-pink-600' },
     { to: '/settings', icon: Settings, label: 'Cài đặt', color: 'bg-slate-100 text-slate-700' },
     ...(isAdmin
       ? [{ to: '/admin', icon: ShieldCheck, label: 'Quản trị', color: 'bg-slate-900 text-white' }]

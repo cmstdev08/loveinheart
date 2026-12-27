@@ -42,6 +42,9 @@ const TimeCapsulePage = lazy(() =>
 const TimelinePage = lazy(() =>
   import('@/pages/timeline/TimelinePage').then((m) => ({ default: m.TimelinePage }))
 );
+const WidgetsPage = lazy(() =>
+  import('@/pages/couple/WidgetsPage').then((m) => ({ default: m.WidgetsPage }))
+);
 
 const PageLoader = () => <RomanticLoader label="Đang mở trang..." />;
 
@@ -131,6 +134,7 @@ export const AppRouter: React.FC = () => {
           <Route path="/settings" element={<SettingsPage onRefreshContext={refreshContext} />} />
           <Route path="/capsule" element={<TimeCapsulePage />} />
           <Route path="/timeline" element={<TimelinePage />} />
+          <Route path="/widgets" element={<WidgetsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
