@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Navigation,
   PauseCircle,
+  Route,
   Shield,
   AlertTriangle,
 } from 'lucide-react';
@@ -45,19 +46,32 @@ interface BatteryManagerLike {
   removeEventListener: (type: string, listener: () => void) => void;
 }
 
+function getBumpActivityLabel(speedKmh: number, isOverLimit: boolean): string {
+  if (isOverLimit) return '⚠️ Vượt ngưỡng';
+  if (speedKmh >= 12) return `🚗 ${Math.round(speedKmh)} km/h`;
+  if (speedKmh >= 2) return `🚶 ${Math.round(speedKmh)} km/h`;
+  return '🏠 Đứng yên';
+}
+
 function buildPartnerBumpHtml(params: {
   label: string;
   initial: string;
   avatarUrl: string | null;
   batteryText?: string | null;
+  activityText?: string | null;
 }) {
-  const { label, initial, avatarUrl, batteryText } = params;
+  const { label, initial, avatarUrl, batteryText, activityText } = params;
   const inner = avatarUrl
     ? `<img src="${avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;" />`
     : `<span>${initial}</span>`;
 
   return `
     <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-80%);">
+      ${
+        activityText
+          ? `<div style="margin-bottom:4px;background:rgba(225,29,79,0.92);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:9999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.25);">${activityText}</div>`
+          : ''
+      }
       <div style="position:relative;width:54px;height:54px;display:flex;align-items:center;justify-content:center;">
         <span class="bump-marker-pulse" style="position:absolute;inset:0;border-radius:9999px;background:#f43f67;opacity:0.45;"></span>
         <div style="position:relative;width:48px;height:48px;border-radius:9999px;background:linear-gradient(135deg,#e11d4f,#fb718d);border:3px solid #ffffff;box-shadow:0 8px 22px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;overflow:hidden;">
@@ -105,6 +119,7 @@ export const LocationPage: React.FC = () => {
   const [partnerLimitInput, setPartnerLimitInput] = useState<number>(60);
   const [partnerLimitEnabled, setPartnerLimitEnabled] = useState<boolean>(true);
   const [savingLimit, setSavingLimit] = useState(false);
+  const [showTrail, setShowTrail] = useState(true);
 
   const coupleId = couple?.id;
 
@@ -298,6 +313,22 @@ export const LocationPage: React.FC = () => {
     group.clearLayers();
     const bounds: L.LatLngExpression[] = [];
 
+    if (showTrail) {
+      const myPoints = locations
+        .filter((l) => l.user_id === user?.id)
+        .map((l) => [l.latitude, l.longitude] as [number, number]);
+      const partnerPoints = locations
+        .filter((l) => l.user_id === partner?.id)
+        .map((l) => [l.latitude, l.longitude] as [number, number]);
+
+      if (myPoints.length > 1) {
+        L.polyline(myPoints, { color: '#3b82f6', weight: 3, opacity: 0.65 }).addTo(group);
+      }
+      if (partnerPoints.length > 1) {
+        L.polyline(partnerPoints, { color: '#fb718d', weight: 3, opacity: 0.75 }).addTo(group);
+      }
+    }
+
     if (myLoc && partnerLoc) {
       L.polyline(
         [
@@ -325,6 +356,8 @@ export const LocationPage: React.FC = () => {
 
     if (partnerLoc) {
       const pInitial = (partner?.display_name || 'N')[0].toUpperCase();
+      const pSpeed = partnerLoc.speed_kmh ?? 0;
+      const pOver = Boolean(limitForPartner?.is_enabled && pSpeed > limitForPartner.max_speed_kmh);
       const icon = L.divIcon({
         className: '',
         html: buildPartnerBumpHtml({
@@ -335,6 +368,7 @@ export const LocationPage: React.FC = () => {
             partnerBattery?.is_supported && partnerBattery.level !== null
               ? `${partnerBattery.level}%`
               : null,
+          activityText: getBumpActivityLabel(pSpeed, pOver),
         }),
         iconSize: [0, 0],
       });
@@ -347,7 +381,18 @@ export const LocationPage: React.FC = () => {
     } else if (bounds.length === 2) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [70, 70] });
     }
-  }, [myLoc, partnerLoc, partner?.display_name, partnerAvatarSigned, partnerBattery]);
+  }, [
+    myLoc,
+    partnerLoc,
+    locations,
+    showTrail,
+    user?.id,
+    partner?.id,
+    limitForPartner,
+    partner?.display_name,
+    partnerAvatarSigned,
+    partnerBattery,
+  ]);
 
   const flyTo = (loc?: LocationEntry) => {
     if (!loc || !mapRef.current) return;
@@ -549,13 +594,24 @@ export const LocationPage: React.FC = () => {
 
         {/* Top Bump Floating Bar */}
         <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
-          <button
-            onClick={cycleMapStyle}
-            className="pointer-events-auto h-10 px-3.5 rounded-full bg-slate-900/75 backdrop-blur-md text-white text-xs font-medium shadow-lg flex items-center gap-1.5 border border-white/10"
-          >
-            <Layers className="h-3.5 w-3.5 text-rose-400" />
-            {mapStyle === 'hybrid' ? 'Vệ tinh Bump' : mapStyle === 'dark' ? 'Bản đồ tối' : 'Bản đồ sáng'}
-          </button>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              onClick={cycleMapStyle}
+              className="h-10 px-3.5 rounded-full bg-slate-900/75 backdrop-blur-md text-white text-xs font-medium shadow-lg flex items-center gap-1.5 border border-white/10"
+            >
+              <Layers className="h-3.5 w-3.5 text-rose-400" />
+              {mapStyle === 'hybrid' ? 'Vệ tinh Bump' : mapStyle === 'dark' ? 'Bản đồ tối' : 'Bản đồ sáng'}
+            </button>
+            <button
+              onClick={() => setShowTrail((s) => !s)}
+              title="Bật/tắt vệt di chuyển"
+              className={`h-10 w-10 rounded-full backdrop-blur-md text-white shadow-lg flex items-center justify-center border border-white/10 ${
+                showTrail ? 'bg-rose-500/85' : 'bg-slate-900/75'
+              }`}
+            >
+              <Route className="h-4 w-4" />
+            </button>
+          </div>
 
           <div className="pointer-events-auto h-10 px-4 rounded-full bg-slate-900/75 backdrop-blur-md text-white text-xs font-semibold shadow-lg flex items-center gap-2 border border-white/10">
             <span
@@ -564,7 +620,9 @@ export const LocationPage: React.FC = () => {
               }`}
             />
             {distanceKm !== null
-              ? `Live • Cách nhau ${distanceKm.toFixed(1)} km`
+              ? distanceKm < 0.1
+                ? '💞 Đang ở ngay cạnh nhau!'
+                : `Live • Cách nhau ${distanceKm.toFixed(1)} km`
               : mySession?.mode === 'off'
               ? 'Đang tạm dừng'
               : 'Tự động cập nhật Live'}

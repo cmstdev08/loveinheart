@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Battery,
   BookHeart,
   CalendarHeart,
   Flame,
+  Gauge,
   Heart,
   Images,
   Link2,
@@ -17,17 +19,25 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
-import { formatViDate, getDaysTogether, getNextAnniversaryCountdown } from '@/utils/date';
+import { formatViDate, getDaysTogether, getDistanceKm, getNextAnniversaryCountdown } from '@/utils/date';
 import { LoveDaysCounter } from '@/components/common/LoveDaysCounter';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
-import type { CountdownEvent, JournalEntry, MoodEntry, PhotoItem } from '@/types/database';
+import type {
+  BatteryStatus,
+  CountdownEvent,
+  JournalEntry,
+  LocationEntry,
+  MoodEntry,
+  Pet,
+  PhotoItem,
+} from '@/types/database';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, profile, partner, couple } = useAuthStore();
+  const { user, profile, partner, couple, coupleSettings } = useAuthStore();
   const { addToast } = useUiStore();
 
   const isPaired = couple?.status === 'active';
@@ -37,38 +47,47 @@ export const HomePage: React.FC = () => {
     queryKey: ['home-summary', coupleId],
     enabled: Boolean(coupleId && isPaired),
     queryFn: async () => {
-      const [moodsRes, eventsRes, journalsRes, photosRes, msgCountRes] = await Promise.all([
-        supabase
-          .from('moods')
-          .select('*')
-          .eq('couple_id', coupleId!)
-          .order('created_at', { ascending: false })
-          .limit(4),
-        supabase
-          .from('events')
-          .select('*')
-          .eq('couple_id', coupleId!)
-          .gte('target_at', new Date().toISOString())
-          .order('target_at', { ascending: true })
-          .limit(3),
-        supabase
-          .from('journals')
-          .select('*')
-          .eq('couple_id', coupleId!)
-          .eq('is_private', false)
-          .order('created_at', { ascending: false })
-          .limit(3),
-        supabase
-          .from('photos')
-          .select('*')
-          .eq('couple_id', coupleId!)
-          .order('created_at', { ascending: false })
-          .limit(4),
-        supabase
-          .from('messages')
-          .select('id', { count: 'exact', head: true })
-          .eq('couple_id', coupleId!),
-      ]);
+      const [moodsRes, eventsRes, journalsRes, photosRes, msgCountRes, petRes, locRes, batRes] =
+        await Promise.all([
+          supabase
+            .from('moods')
+            .select('*')
+            .eq('couple_id', coupleId!)
+            .order('created_at', { ascending: false })
+            .limit(4),
+          supabase
+            .from('events')
+            .select('*')
+            .eq('couple_id', coupleId!)
+            .gte('target_at', new Date().toISOString())
+            .order('target_at', { ascending: true })
+            .limit(3),
+          supabase
+            .from('journals')
+            .select('*')
+            .eq('couple_id', coupleId!)
+            .eq('is_private', false)
+            .order('created_at', { ascending: false })
+            .limit(3),
+          supabase
+            .from('photos')
+            .select('*')
+            .eq('couple_id', coupleId!)
+            .order('created_at', { ascending: false })
+            .limit(4),
+          supabase
+            .from('messages')
+            .select('id', { count: 'exact', head: true })
+            .eq('couple_id', coupleId!),
+          supabase.from('pets').select('*').eq('couple_id', coupleId!).maybeSingle(),
+          supabase
+            .from('locations')
+            .select('*')
+            .eq('couple_id', coupleId!)
+            .order('recorded_at', { ascending: false })
+            .limit(10),
+          supabase.from('battery_status').select('*').eq('couple_id', coupleId!),
+        ]);
 
       return {
         moods: (moodsRes.data as MoodEntry[]) ?? [],
@@ -76,6 +95,9 @@ export const HomePage: React.FC = () => {
         journals: (journalsRes.data as JournalEntry[]) ?? [],
         photos: (photosRes.data as PhotoItem[]) ?? [],
         messageCount: msgCountRes.count ?? 0,
+        pet: (petRes.data as Pet | null) ?? null,
+        locations: (locRes.data as LocationEntry[]) ?? [],
+        batteries: (batRes.data as BatteryStatus[]) ?? [],
       };
     },
   });
@@ -124,6 +146,13 @@ export const HomePage: React.FC = () => {
   const daysTogether = getDaysTogether(couple?.start_date);
   const nextAnniv = getNextAnniversaryCountdown(couple?.start_date);
   const partnerMood = homeData?.moods.find((m) => m.user_id === partner?.id);
+  const myLoc = homeData?.locations.find((l) => l.user_id === user?.id);
+  const partnerLoc = homeData?.locations.find((l) => l.user_id === partner?.id);
+  const partnerBat = homeData?.batteries.find((b) => b.user_id === partner?.id);
+  const distanceKm =
+    myLoc && partnerLoc
+      ? getDistanceKm(myLoc.latitude, myLoc.longitude, partnerLoc.latitude, partnerLoc.longitude)
+      : null;
 
   const quickPills = [
     { to: '/chat', label: 'Nhắn tin', short: 'Ch', bg: 'bg-sky-600', icon: MessageCircleHeart },
@@ -172,10 +201,79 @@ export const HomePage: React.FC = () => {
             profile={profile}
             partner={partner ?? null}
             partnerMood={partnerMood}
+            wallpaperPath={coupleSettings?.home_wallpaper_url}
             onSendHeart={sendQuickHeart}
             onEditDate={() => navigate('/couple')}
           />
         )}
+
+        {/* Love8 2x2 Quick Widgets Grid */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button
+            onClick={() => navigate('/location')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-rose-300 transition-colors space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-rose-500">
+              <MapPin className="h-4 w-4" />
+              <span className="text-[10px] font-semibold">Khoảng cách</span>
+            </div>
+            <p className="text-base font-bold text-slate-900 dark:text-white">
+              {distanceKm !== null ? `${distanceKm.toFixed(1)} km` : 'Mở bản đồ'}
+            </p>
+            <p className="text-[11px] text-slate-500 flex items-center gap-1">
+              <Gauge className="h-3 w-3" />
+              {Math.round(partnerLoc?.speed_kmh ?? 0)} km/h
+            </p>
+          </button>
+
+          <button
+            onClick={() => navigate('/location')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-rose-300 transition-colors space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-emerald-500">
+              <Battery className="h-4 w-4" />
+              <span className="text-[10px] font-semibold">Love Battery</span>
+            </div>
+            <p className="text-base font-bold text-slate-900 dark:text-white">
+              {partnerBat?.is_supported && partnerBat.level !== null
+                ? `${partnerBat.level}%`
+                : 'Chưa hỗ trợ'}
+            </p>
+            <p className="text-[11px] text-slate-500 truncate">
+              {partner?.display_name || 'Người thương'}
+            </p>
+          </button>
+
+          <button
+            onClick={() => navigate('/pet')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-rose-300 transition-colors space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-amber-500">
+              <PawPrint className="h-4 w-4" />
+              <span className="text-[10px] font-semibold">Thú cưng</span>
+            </div>
+            <p className="text-base font-bold text-slate-900 dark:text-white truncate">
+              {homeData?.pet ? homeData.pet.name : 'Nhận nuôi'}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {homeData?.pet ? `Lv.${homeData.pet.level} • Vui ${homeData.pet.happiness}%` : 'Chưa có bé nào'}
+            </p>
+          </button>
+
+          <button
+            onClick={() => navigate('/countdown')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-rose-300 transition-colors space-y-1.5"
+          >
+            <div className="flex items-center justify-between text-sky-500">
+              <Timer className="h-4 w-4" />
+              <span className="text-[10px] font-semibold">Kỷ niệm</span>
+            </div>
+            <p className="text-base font-bold text-slate-900 dark:text-white">
+              {nextAnniv.days} ngày
+            </p>
+            <p className="text-[11px] text-slate-500 truncate">Đến kỷ niệm tiếp</p>
+          </button>
+        </section>
 
         {/* Fernwhistle Card List: Recent Journals & Upcoming Countdowns */}
         <section className="space-y-3">

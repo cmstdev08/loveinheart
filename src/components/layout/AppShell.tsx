@@ -19,7 +19,6 @@ import {
   MapPinned,
   Gamepad2,
   ShieldCheck,
-  Search,
   Flame,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -164,13 +163,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               {refreshing && <span className="text-[11px] text-fern-600">Đang đồng bộ...</span>}
             </div>
 
-            <button
-              onClick={() => navigate('/journal')}
-              className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#e8eae6] dark:border-[#232926] bg-[#fafaf9] dark:bg-[#151917] text-xs text-slate-400 w-64 hover:border-slate-300 transition-colors"
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span>Tìm kiếm kỷ niệm, nhật ký...</span>
-            </button>
+            <div className="hidden lg:flex items-center gap-2 text-xs text-rose-500 font-medium">
+              <Heart className="h-3.5 w-3.5 fill-rose-500" />
+              <span>{couple?.name || 'Không gian tình yêu'}</span>
+            </div>
 
             <div className="flex items-center gap-3 ml-auto">
               {daysTogether > 0 && (

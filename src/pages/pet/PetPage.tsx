@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bath, Coins, Gamepad2, HeartPulse, Moon, ShoppingBag, Utensils } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { triggerHaptic } from '@/utils/haptics';
+import { playCuteSound } from '@/utils/sound';
+import { PetScene } from '@/components/common/PetScene';
+import { RomanticLoader } from '@/components/common/RomanticLoader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -28,6 +30,7 @@ export const PetPage: React.FC = () => {
   const [species, setSpecies] = useState<PetSpecies>('cat');
   const [tab, setTab] = useState<'care' | 'shop'>('care');
   const [busy, setBusy] = useState(false);
+  const [activeAction, setActiveAction] = useState<'idle' | 'feed' | 'bath' | 'play' | 'sleep' | 'heal'>('idle');
 
   const coupleId = couple?.id;
 
@@ -49,6 +52,18 @@ export const PetPage: React.FC = () => {
     queryFn: async () => {
       const { data } = await supabase.from('pet_items').select('*').eq('is_active', true);
       return (data as PetItem[]) ?? [];
+    },
+  });
+
+  const { data: inventory = [] } = useQuery({
+    queryKey: ['pet-inventory', pet?.id],
+    enabled: Boolean(pet?.id),
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('pet_inventory')
+        .select('*, item:pet_items(*)')
+        .eq('pet_id', pet!.id);
+      return (data as { item?: PetItem }[]) ?? [];
     },
   });
 
@@ -78,7 +93,10 @@ export const PetPage: React.FC = () => {
   ) => {
     if (!pet || !user || !coupleId || busy) return;
     setBusy(true);
+    setActiveAction(actionType);
     triggerHaptic('medium');
+    playCuteSound(actionType === 'bath' ? 'bath' : actionType === 'play' ? 'sparkle' : 'heart');
+    setTimeout(() => setActiveAction('idle'), 2400);
     try {
       const clamp = (v: number) => Math.max(0, Math.min(100, v));
       const newXp = pet.experience + 15;
@@ -141,7 +159,7 @@ export const PetPage: React.FC = () => {
     addToast({ title: `Đã dùng ${item.name} cho ${pet.name}!`, variant: 'love' });
   };
 
-  if (isLoading) return <Card className="p-8 text-center text-sm text-slate-500">Đang tải thú cưng...</Card>;
+  if (isLoading) return <RomanticLoader label="Đang gọi bé thú cưng ra..." />;
 
   if (!pet) {
     return (
@@ -182,7 +200,10 @@ export const PetPage: React.FC = () => {
     );
   }
 
-  const petEmoji = SPECIES_META.find((s) => s.id === pet.species)?.emoji || '🐾';
+  const ownedNames = inventory.map((i) => i.item?.name || '');
+  const hasCrown = ownedNames.some((n) => n.includes('Vương miện'));
+  const hasRibbon = ownedNames.some((n) => n.includes('Nơ'));
+  const hasCloudLamp = ownedNames.some((n) => n.includes('Đèn ngủ'));
 
   const stats = [
     { label: 'No bụng', value: pet.hunger, color: 'bg-amber-500' },
@@ -207,14 +228,20 @@ export const PetPage: React.FC = () => {
         </div>
       </div>
 
-      <Card className="text-center space-y-4 py-6 bg-gradient-to-b from-[#f3f7f4] to-white dark:from-[#151c18] dark:to-[#151917]">
-        <motion.div
-          animate={{ y: [0, -8, 0] }}
-          transition={{ repeat: Infinity, duration: 2.6 }}
-          className="text-7xl select-none"
-        >
-          {petEmoji}
-        </motion.div>
+      <Card className="space-y-4 p-4">
+        <PetScene
+          species={pet.species}
+          name={pet.name}
+          activeAction={activeAction}
+          hasCrown={hasCrown}
+          hasRibbon={hasRibbon}
+          hasCloudLamp={hasCloudLamp}
+          onPetTap={() => {
+            triggerHaptic('light');
+            playCuteSound('heart');
+            addToast({ title: `${pet.name} rất thích được bạn vuốt ve! 💕`, variant: 'love' });
+          }}
+        />
 
         <div className="grid grid-cols-5 gap-2 text-left">
           {stats.map((st) => (
