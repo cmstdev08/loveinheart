@@ -1,7 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
+import { supabase } from '@/integrations/supabase/client';
 
 let permissionRequested = false;
+let pushListenerBound = false;
 
 export function getNotificationDiagnostic(): {
   platform: 'native' | 'pwa' | 'web';
@@ -27,10 +30,34 @@ export function getNotificationDiagnostic(): {
   };
 }
 
-export async function requestSystemNotificationPermission(): Promise<boolean> {
+export async function registerNativePushToken(userId?: string): Promise<void> {
+  if (!Capacitor.isNativePlatform() || !userId) return;
+  try {
+    if (!pushListenerBound) {
+      pushListenerBound = true;
+      await PushNotifications.addListener('registration', async (token) => {
+        await supabase
+          .from('devices')
+          .update({ push_token: token.value, last_active_at: new Date().toISOString() })
+          .eq('user_id', userId)
+          .eq('platform', Capacitor.getPlatform());
+      });
+    }
+    const perm = await PushNotifications.requestPermissions();
+    if (perm.receive === 'granted') {
+      await PushNotifications.register();
+    }
+  } catch {
+    // Cert may not include APNs entitlement; LocalNotifications still works
+  }
+}
+
+export async function requestSystemNotificationPermission(userId?: string): Promise<boolean> {
   try {
     if (Capacitor.isNativePlatform()) {
       const localPerm = await LocalNotifications.requestPermissions();
+      // Non-blocking APNs registration in case the ESign cert includes Push entitlement
+      registerNativePushToken(userId).catch(() => {});
       return localPerm.display === 'granted';
     }
 
@@ -46,11 +73,11 @@ export async function requestSystemNotificationPermission(): Promise<boolean> {
   return false;
 }
 
-export async function ensureNotificationPermissionOnce(): Promise<void> {
+export async function ensureNotificationPermissionOnce(userId?: string): Promise<void> {
   if (permissionRequested) return;
   permissionRequested = true;
   if (Capacitor.isNativePlatform()) {
-    await requestSystemNotificationPermission();
+    await requestSystemNotificationPermission(userId);
   }
 }
 
@@ -68,7 +95,6 @@ export async function showSystemPhoneNotification(params: {
       }
       if (perm.display !== 'granted') return;
 
-      // iOS UNTimeIntervalNotificationTrigger requires a strictly future timestamp (>= 1s)
       await LocalNotifications.schedule({
         notifications: [
           {

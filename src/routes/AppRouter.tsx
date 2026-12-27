@@ -56,7 +56,7 @@ export const AppRouter: React.FC = () => {
   // Prefetch main tabs in background when browser is idle & request native notification permission
   useEffect(() => {
     if (!user) return;
-    ensureNotificationPermissionOnce();
+    ensureNotificationPermissionOnce(user.id);
     const timer = setTimeout(() => {
       import('@/pages/home/HomePage');
       import('@/pages/chat/ChatPage');
