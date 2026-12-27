@@ -58,7 +58,7 @@ export const authService = {
       supabase.from('admin_roles').select('role').eq('user_id', userId).maybeSingle(),
       supabase
         .from('couple_members')
-        .select('couple_id, role, couple:couples(*)')
+        .select('couple_id, role')
         .eq('user_id', userId)
         .is('left_at', null)
         .maybeSingle(),
@@ -73,25 +73,31 @@ export const authService = {
     let coupleSettings: CoupleSettings | null = null;
 
     if (memberRes.data?.couple_id) {
-      couple = (memberRes.data.couple as unknown as Couple) ?? null;
+      const coupleId = memberRes.data.couple_id;
 
-      const [partnerMemberRes, cSettingsRes] = await Promise.all([
+      const [coupleRes, partnerMemberRes, cSettingsRes] = await Promise.all([
+        supabase.from('couples').select('*').eq('id', coupleId).maybeSingle(),
         supabase
           .from('couple_members')
-          .select('user_id, profile:profiles(*)')
-          .eq('couple_id', memberRes.data.couple_id)
+          .select('user_id')
+          .eq('couple_id', coupleId)
           .neq('user_id', userId)
           .is('left_at', null)
           .maybeSingle(),
-        supabase
-          .from('couple_settings')
-          .select('*')
-          .eq('couple_id', memberRes.data.couple_id)
-          .maybeSingle(),
+        supabase.from('couple_settings').select('*').eq('couple_id', coupleId).maybeSingle(),
       ]);
 
-      partner = (partnerMemberRes.data?.profile as unknown as Profile) ?? null;
+      couple = (coupleRes.data as Couple | null) ?? null;
       coupleSettings = (cSettingsRes.data as CoupleSettings | null) ?? null;
+
+      if (partnerMemberRes.data?.user_id) {
+        const { data: partnerProfile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', partnerMemberRes.data.user_id)
+          .maybeSingle();
+        partner = (partnerProfile as Profile | null) ?? null;
+      }
     }
 
     return { profile, userSettings, isAdmin, couple, partner, coupleSettings };

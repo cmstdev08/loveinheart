@@ -30,7 +30,7 @@ export const HomePage: React.FC = () => {
   const { user, profile, partner, couple } = useAuthStore();
   const { addToast } = useUiStore();
 
-  const isPaired = couple?.status === 'active' && Boolean(partner);
+  const isPaired = couple?.status === 'active';
   const coupleId = couple?.id;
 
   const { data: homeData, isLoading } = useQuery({

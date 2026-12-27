@@ -106,7 +106,7 @@ export const CouplePage: React.FC<{ onRefreshContext: (uid: string) => Promise<v
     addToast({ title: `Đã sao chép mã ${code}`, variant: 'success' });
   };
 
-  const isPaired = couple?.status === 'active' && partner;
+  const isPaired = couple?.status === 'active';
 
   return (
     <div className="space-y-5">
@@ -131,16 +131,16 @@ export const CouplePage: React.FC<{ onRefreshContext: (uid: string) => Promise<v
               <div className="h-10 w-10 rounded-full bg-rose-100 dark:bg-rose-500/20 flex items-center justify-center animate-pulse-heart">
                 <Heart className="h-5 w-5 text-rose-500 fill-rose-500" />
               </div>
-              <Avatar src={partner.avatar_url} name={partner.display_name} size="xl" ring />
+              <Avatar src={partner?.avatar_url} name={partner?.display_name || 'Người thương'} size="xl" ring />
             </div>
             <div>
               <h2 className="text-lg font-bold">
-                {profile?.display_name} & {partner.display_name}
+                {profile?.display_name || 'Bạn'} & {partner?.display_name || 'Người thương'}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Yêu nhau từ {formatViDate(couple.start_date)} •{' '}
+                Yêu nhau từ {couple?.start_date ? formatViDate(couple.start_date) : '—'} •{' '}
                 <span className="font-semibold text-rose-500">
-                  {getDaysTogether(couple.start_date)} ngày
+                  {getDaysTogether(couple?.start_date)} ngày
                 </span>
               </p>
             </div>
@@ -165,6 +165,7 @@ export const CouplePage: React.FC<{ onRefreshContext: (uid: string) => Promise<v
                   key={layout}
                   type="button"
                   onClick={async () => {
+                    if (!couple) return;
                     await coupleService.updateCoupleSettings(couple.id, { home_layout: layout });
                     if (user) await onRefreshContext(user.id);
                     addToast({ title: `Đã đổi phong cách: ${layout}`, variant: 'success' });
