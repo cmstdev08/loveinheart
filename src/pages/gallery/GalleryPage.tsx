@@ -4,6 +4,7 @@ import { Download, FolderPlus, Heart, Plus, Trash2, Upload } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
+import { formatViDate } from '@/utils/date';
 import { createSignedUrl, uploadPrivateFile, validateMediaFile } from '@/utils/media';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,7 @@ export const GalleryPage: React.FC = () => {
   const [albumModal, setAlbumModal] = useState(false);
   const [albumTitle, setAlbumTitle] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<PhotoItem | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const coupleId = couple?.id;
@@ -185,12 +187,18 @@ export const GalleryPage: React.FC = () => {
             key={photo.id}
             className="break-inside-avoid relative group rounded-2xl overflow-hidden border border-[#e8eae6] dark:border-[#232926] bg-white dark:bg-[#151917]"
           >
-            <PrivateImage
-              bucket="couple-media"
-              path={photo.storage_path}
-              alt={photo.caption || 'Ảnh kỷ niệm'}
-              className="w-full object-cover"
-            />
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto(photo)}
+              className="w-full block text-left"
+            >
+              <PrivateImage
+                bucket="couple-media"
+                path={photo.storage_path}
+                alt={photo.caption || 'Ảnh kỷ niệm'}
+                className="w-full object-cover hover:scale-[1.02] transition-transform"
+              />
+            </button>
             <div className="p-2 flex items-center justify-between text-xs">
               <button
                 onClick={() => toggleFavorite(photo)}
@@ -239,6 +247,43 @@ export const GalleryPage: React.FC = () => {
             Tạo album
           </Button>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(lightboxPhoto)}
+        onClose={() => setLightboxPhoto(null)}
+        title={lightboxPhoto ? formatViDate(lightboxPhoto.created_at) : undefined}
+      >
+        {lightboxPhoto && (
+          <div className="space-y-3">
+            <PrivateImage
+              bucket="couple-media"
+              path={lightboxPhoto.storage_path}
+              alt={lightboxPhoto.caption || 'Ảnh kỷ niệm'}
+              className="w-full max-h-[65vh] object-contain rounded-2xl bg-black/5"
+            />
+            {lightboxPhoto.caption && (
+              <p className="text-sm text-slate-600 dark:text-slate-300">{lightboxPhoto.caption}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="secondary" onClick={() => handleDownload(lightboxPhoto)}>
+                <Download className="h-4 w-4" />
+                Tải về
+              </Button>
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => {
+                  toggleFavorite(lightboxPhoto);
+                  setLightboxPhoto(null);
+                }}
+              >
+                <Heart className="h-4 w-4 fill-rose-500" />
+                Yêu thích
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

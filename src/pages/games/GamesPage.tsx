@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dices, Gamepad2, Play, RotateCw } from 'lucide-react';
+import { Check, Dices, Flame, Gamepad2, Play, RotateCw, Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
+import { playCuteSound } from '@/utils/sound';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -17,6 +19,10 @@ export const GamesPage: React.FC = () => {
   const [activeSession, setActiveSession] = useState<GameSession | null>(null);
   const [activeGame, setActiveGame] = useState<GameCatalogItem | null>(null);
   const [spinResult, setSpinResult] = useState<string | null>(null);
+  const [spinning, setSpinning] = useState(false);
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [truthDareCard, setTruthDareCard] = useState<{ kind: 'Truth' | 'Dare'; text: string } | null>(null);
+  const [bingoChecked, setBingoChecked] = useState<number[]>([]);
   const [answerInput, setAnswerInput] = useState('');
 
   const coupleId = couple?.id;
@@ -37,7 +43,7 @@ export const GamesPage: React.FC = () => {
         couple_id: coupleId,
         game_id: g.id,
         started_by: user.id,
-        state: { round: 0 },
+        state: { round: 0, bingo: [] },
       })
       .select()
       .single();
@@ -48,17 +54,48 @@ export const GamesPage: React.FC = () => {
     setActiveGame(g);
     setActiveSession(data as GameSession);
     setSpinResult(null);
+    setTruthDareCard(null);
+    setBingoChecked([]);
   };
 
   const handleSpinWheel = () => {
+    if (spinning) return;
     const slices = (activeGame?.config?.slices as string[]) || [
       'Nấu ăn cùng nhau',
       'Ôm nhau 30 giây',
       'Xem phim lãng mạn',
     ];
-    const picked = slices[Math.floor(Math.random() * slices.length)];
-    setSpinResult(picked);
-    addToast({ title: `Kết quả: ${picked}`, variant: 'love' });
+    setSpinning(true);
+    playCuteSound('sparkle');
+    setWheelAngle((prev) => prev + 720 + Math.floor(Math.random() * 360));
+    setTimeout(() => {
+      const picked = slices[Math.floor(Math.random() * slices.length)];
+      setSpinResult(picked);
+      setSpinning(false);
+      playCuteSound('heart');
+      addToast({ title: `Kết quả: ${picked}`, variant: 'love' });
+    }, 900);
+  };
+
+  const drawTruthOrDare = (kind: 'truths' | 'dares') => {
+    const list = (activeGame?.config?.[kind] as string[]) || [];
+    const picked = list[Math.floor(Math.random() * list.length)] || 'Nói một điều bạn thích nhất ở đối phương!';
+    playCuteSound('pop');
+    setTruthDareCard({ kind: kind === 'truths' ? 'Truth' : 'Dare', text: picked });
+  };
+
+  const toggleBingoCell = async (idx: number) => {
+    const next = bingoChecked.includes(idx)
+      ? bingoChecked.filter((i) => i !== idx)
+      : [...bingoChecked, idx];
+    setBingoChecked(next);
+    playCuteSound(next.includes(idx) ? 'heart' : 'pop');
+    if (activeSession) {
+      await supabase
+        .from('game_sessions')
+        .update({ state: { bingo: next }, score: next.length * 10 })
+        .eq('id', activeSession.id);
+    }
   };
 
   const submitRoundAnswer = async (e: React.FormEvent) => {
@@ -73,6 +110,7 @@ export const GamesPage: React.FC = () => {
     });
     setAnswerInput('');
     queryClient.invalidateQueries({ queryKey: ['game-sessions', coupleId] });
+    playCuteSound('heart');
     addToast({ title: 'Đã gửi câu trả lời trong game!', variant: 'success' });
   };
 
@@ -84,10 +122,10 @@ export const GamesPage: React.FC = () => {
       </div>
 
       {activeGame && activeSession && (
-        <Card className="space-y-4 border-fern-500/40">
+        <Card className="space-y-4 border-rose-200 dark:border-rose-500/30">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-base flex items-center gap-2">
-              <Gamepad2 className="h-5 w-5 text-fern-600" />
+              <Gamepad2 className="h-5 w-5 text-rose-500" />
               {activeGame.title}
             </h2>
             <Button size="sm" variant="ghost" onClick={() => setActiveSession(null)}>
@@ -97,23 +135,64 @@ export const GamesPage: React.FC = () => {
 
           {activeGame.game_type === 'spin_wheel' ? (
             <div className="text-center space-y-4 py-4">
-              <div className="mx-auto h-24 w-24 rounded-full bg-[#ebf0ec] text-fern-600 flex items-center justify-center">
-                <Dices className="h-10 w-10" />
-              </div>
-              {spinResult && (
-                <p className="text-base font-bold text-rose-500">{spinResult}</p>
-              )}
-              <Button onClick={handleSpinWheel}>
+              <motion.div
+                animate={{ rotate: wheelAngle }}
+                transition={{ duration: 0.9, ease: 'easeOut' }}
+                className="mx-auto h-28 w-28 rounded-full bg-gradient-to-br from-rose-500 to-lavender-400 text-white shadow-glow flex items-center justify-center"
+              >
+                <Dices className="h-11 w-11" />
+              </motion.div>
+              {spinResult && <p className="text-base font-bold text-rose-500">🎉 {spinResult}</p>}
+              <Button onClick={handleSpinWheel} loading={spinning}>
                 <RotateCw className="h-4 w-4" />
                 Quay ngay
               </Button>
             </div>
+          ) : activeGame.game_type === 'truth_or_dare' ? (
+            <div className="space-y-4 text-center">
+              <div className="flex justify-center gap-3">
+                <Button variant="secondary" onClick={() => drawTruthOrDare('truths')}>
+                  <Sparkles className="h-4 w-4 text-sky-500" />
+                  Thật lòng (Truth)
+                </Button>
+                <Button onClick={() => drawTruthOrDare('dares')}>
+                  <Flame className="h-4 w-4" />
+                  Thử thách (Dare)
+                </Button>
+              </div>
+              {truthDareCard && (
+                <div className="rounded-2xl bg-rose-50 dark:bg-rose-500/15 p-4 text-sm font-medium text-rose-700 dark:text-rose-200">
+                  <span className="text-[10px] uppercase tracking-wider block mb-1 opacity-75">
+                    {truthDareCard.kind}
+                  </span>
+                  {truthDareCard.text}
+                </div>
+              )}
+            </div>
+          ) : activeGame.game_type === 'couple_bingo' ? (
+            <div className="grid grid-cols-3 gap-2">
+              {((activeGame.config?.cells as string[]) || []).map((cell, idx) => {
+                const checked = bingoChecked.includes(idx);
+                return (
+                  <button
+                    key={cell}
+                    onClick={() => toggleBingoCell(idx)}
+                    className={`p-3 rounded-2xl border text-xs font-medium text-center flex flex-col items-center justify-center gap-1.5 min-h-20 transition-all ${
+                      checked
+                        ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
+                        : 'bg-[#fafaf9] dark:bg-[#151917] border-rose-100 dark:border-[#232926]'
+                    }`}
+                  >
+                    {checked && <Check className="h-4 w-4" />}
+                    <span>{cell}</span>
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <form onSubmit={submitRoundAnswer} className="space-y-3">
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                {((activeGame.config?.rounds as string[])?.[0]) ||
-                  ((activeGame.config?.truths as string[])?.[0]) ||
-                  activeGame.description}
+                {((activeGame.config?.rounds as string[])?.[0]) || activeGame.description}
               </p>
               <div className="flex gap-2">
                 <Input
