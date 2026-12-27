@@ -12,6 +12,7 @@ import {
   Send,
   Smile,
   Square,
+  Users,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
@@ -21,6 +22,7 @@ import { formatRelativeVi } from '@/utils/date';
 import { Avatar } from '@/components/common/Avatar';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
+import { CrossCoupleChat } from './CrossCoupleChat';
 import type { ChatMessage } from '@/types/database';
 
 const STICKERS = ['🥰', '😘', '🫂', '💐', '🍓', '🧸', '✨', '💍'];
@@ -41,6 +43,7 @@ export const ChatPage: React.FC = () => {
   const [partnerOnline, setPartnerOnline] = useState(false);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [chatTab, setChatTab] = useState<'private' | 'couples'>('private');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -149,6 +152,17 @@ export const ChatPage: React.FC = () => {
     setText('');
     setReplyTo(null);
     emitTyping(false);
+    if (partner) {
+      await supabase.from('notifications').insert({
+        user_id: partner.id,
+        couple_id: coupleId,
+        actor_id: user.id,
+        type: 'new_message',
+        title: 'Tin nhắn mới 💬',
+        body: text.trim().slice(0, 80),
+        action_url: '/chat',
+      });
+    }
     queryClient.invalidateQueries({ queryKey: ['messages', coupleId] });
   };
 
@@ -294,7 +308,36 @@ export const ChatPage: React.FC = () => {
     : messages;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-11rem)] glass-card rounded-2xl overflow-hidden">
+    <div className="space-y-3">
+      <div className="inline-flex rounded-xl bg-[#f5f6f4] dark:bg-[#151917] p-1 border border-[#e8eae6] dark:border-[#232926]">
+        <button
+          onClick={() => setChatTab('private')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            chatTab === 'private'
+              ? 'bg-white dark:bg-[#232926] shadow-sm text-fern-600'
+              : 'text-slate-500'
+          }`}
+        >
+          <Heart className="h-3.5 w-3.5" />
+          Riêng tư (Hai đứa)
+        </button>
+        <button
+          onClick={() => setChatTab('couples')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            chatTab === 'couples'
+              ? 'bg-white dark:bg-[#232926] shadow-sm text-fern-600'
+              : 'text-slate-500'
+          }`}
+        >
+          <Users className="h-3.5 w-3.5" />
+          Giữa các cặp đôi
+        </button>
+      </div>
+
+      {chatTab === 'couples' ? (
+        <CrossCoupleChat />
+      ) : (
+        <div className="flex flex-col h-[calc(100vh-14.5rem)] glass-card rounded-2xl overflow-hidden">
       {/* Chat Header */}
       <div className="px-4 py-3 border-b border-[#e8eae6] dark:border-[#232926] flex items-center justify-between bg-white dark:bg-[#151917]">
         <div className="flex items-center gap-2.5">
@@ -524,6 +567,8 @@ export const ChatPage: React.FC = () => {
           <Send className="h-4 w-4" />
         </Button>
       </form>
+        </div>
+      )}
     </div>
   );
 };
