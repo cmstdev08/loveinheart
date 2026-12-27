@@ -20,6 +20,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { uploadPrivateFile, validateMediaFile, createSignedUrl } from '@/utils/media';
 import { formatRelativeVi } from '@/utils/date';
+import { playCuteSound } from '@/utils/sound';
 import { Avatar } from '@/components/common/Avatar';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
@@ -223,6 +224,18 @@ export const ChatPage: React.FC = () => {
         action_url: '/chat',
       });
     }
+    queryClient.invalidateQueries({ queryKey: ['messages', coupleId] });
+  };
+
+  const sendQuickHeartMsg = async () => {
+    if (!user || !coupleId) return;
+    playCuteSound('heart');
+    await supabase.from('messages').insert({
+      couple_id: coupleId,
+      sender_id: user.id,
+      content: 'Gửi bạn một nhịp đập trái tim ❤️',
+      message_type: 'heart_effect',
+    });
     queryClient.invalidateQueries({ queryKey: ['messages', coupleId] });
   };
 
@@ -635,6 +648,9 @@ export const ChatPage: React.FC = () => {
           placeholder="Nhắn gì đó ngọt ngào..."
           className="flex-1 rounded-xl border border-[#e8eae6] dark:border-[#232926] bg-[#fafaf9] dark:bg-[#0e1110] px-3.5 py-2 text-sm focus:outline-none focus:border-fern-500"
         />
+        <Button type="button" variant="soft" size="icon" onClick={sendQuickHeartMsg} title="Gửi trái tim">
+          <Heart className="h-4 w-4 fill-rose-500" />
+        </Button>
         <Button type="submit" size="icon" disabled={!text.trim()}>
           <Send className="h-4 w-4" />
         </Button>

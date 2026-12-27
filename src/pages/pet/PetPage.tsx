@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bath, Coins, Gamepad2, HeartPulse, Moon, ShoppingBag, Utensils } from 'lucide-react';
+import { Bath, CheckCircle2, Coins, Gamepad2, HeartPulse, Moon, ShoppingBag, Sparkles, Utensils } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -67,6 +67,22 @@ export const PetPage: React.FC = () => {
     },
   });
 
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const { data: todayActivities = [] } = useQuery({
+    queryKey: ['pet-today-activities', pet?.id],
+    enabled: Boolean(pet?.id),
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('pet_activities')
+        .select('action_type')
+        .eq('pet_id', pet!.id)
+        .gte('created_at', todayStart.toISOString());
+      return (data as { action_type: string }[]) ?? [];
+    },
+  });
+
   const adoptPet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!coupleId || !petName.trim()) return;
@@ -79,6 +95,7 @@ export const PetPage: React.FC = () => {
       });
       if (error) throw error;
       queryClient.invalidateQueries({ queryKey: ['pet', coupleId] });
+      queryClient.invalidateQueries({ queryKey: ['pet-today-activities', pet?.id] });
       addToast({ title: `Chào mừng ${petName.trim()} về nhà!`, variant: 'love' });
     } catch (err) {
       addToast({ title: 'Lỗi', description: (err as Error).message, variant: 'error' });
@@ -126,6 +143,7 @@ export const PetPage: React.FC = () => {
       });
 
       queryClient.invalidateQueries({ queryKey: ['pet', coupleId] });
+      queryClient.invalidateQueries({ queryKey: ['pet-today-activities', pet?.id] });
     } finally {
       setBusy(false);
     }
@@ -336,6 +354,46 @@ export const PetPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* Daily Pet Quests */}
+      <Card className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold flex items-center gap-1.5 text-rose-500">
+            <Sparkles className="h-4 w-4" />
+            Nhiệm vụ chăm sóc hôm nay
+          </h3>
+          <span className="text-[11px] text-slate-400">
+            {[
+              todayActivities.some((a) => a.action_type === 'feed'),
+              todayActivities.some((a) => a.action_type === 'bath'),
+              todayActivities.some((a) => a.action_type === 'play'),
+            ].filter(Boolean).length}
+            /3 hoàn thành
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-xs">
+          {[
+            { key: 'feed', label: 'Cho bé ăn' },
+            { key: 'bath', label: 'Tắm cho bé' },
+            { key: 'play', label: 'Chơi cùng bé' },
+          ].map((q) => {
+            const done = todayActivities.some((a) => a.action_type === q.key);
+            return (
+              <div
+                key={q.key}
+                className={`p-2 rounded-xl border flex items-center gap-1.5 ${
+                  done
+                    ? 'bg-rose-50 border-rose-200 text-rose-600 dark:bg-rose-500/15 dark:border-rose-500/30'
+                    : 'bg-[#fafaf9] border-rose-100 text-slate-500 dark:bg-[#151917] dark:border-[#232926]'
+                }`}
+              >
+                <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${done ? 'text-rose-500' : 'text-slate-300'}`} />
+                <span className="truncate text-[11px] font-medium">{q.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
     </div>
   );
 };

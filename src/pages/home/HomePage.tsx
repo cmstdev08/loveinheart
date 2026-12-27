@@ -22,6 +22,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { formatViDate, getDaysTogether, getDistanceKm, getNextAnniversaryCountdown } from '@/utils/date';
 import { LoveDaysCounter } from '@/components/common/LoveDaysCounter';
 import { PrivateImage } from '@/components/common/PrivateImage';
+import { RomanticParticles } from '@/components/common/RomanticParticles';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -39,6 +40,8 @@ export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, partner, couple, coupleSettings, setProfile } = useAuthStore();
   const { addToast } = useUiStore();
+
+  const [particlesEnabled, setParticlesEnabled] = React.useState(true);
 
   const isPaired = couple?.status === 'active';
   const coupleId = couple?.id;
@@ -184,12 +187,22 @@ export const HomePage: React.FC = () => {
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <>
+      <RomanticParticles enabled={particlesEnabled} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 relative z-20">
       {/* Left 2 Columns (Fernwhistle Main Feed) */}
       <div className="lg:col-span-2 space-y-6">
         {/* Quick Links Row */}
         <section className="space-y-2.5">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">Truy cập nhanh</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Truy cập nhanh</h2>
+            <button
+              onClick={() => setParticlesEnabled((p) => !p)}
+              className="text-[11px] px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-500 font-medium"
+            >
+              {particlesEnabled ? '🌸 Tắt hoa rơi' : '🌸 Bật hoa rơi'}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {quickPills.map((pill) => (
               <button
@@ -485,5 +498,6 @@ export const HomePage: React.FC = () => {
         </p>
       </div>
     </div>
+    </>
   );
 };
