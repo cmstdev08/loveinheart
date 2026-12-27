@@ -405,8 +405,8 @@ BEGIN
   SET status = 'cancelled'
   WHERE couple_id = v_couple_id AND status = 'pending';
 
-  -- Generate 6-char uppercase code
-  v_code := upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6));
+  -- Generate 6-char uppercase code using built-in gen_random_uuid()
+  v_code := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
 
   INSERT INTO public.couple_invitations (couple_id, inviter_id, invitee_email, invite_code)
   VALUES (v_couple_id, v_user_id, NULLIF(trim(p_invitee_email), ''), v_code)
