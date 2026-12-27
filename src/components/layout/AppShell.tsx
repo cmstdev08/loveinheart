@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -46,6 +46,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { isAdmin, profile, couple, userSettings } = useAuthStore();
   const [hubOpen, setHubOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [pullDist, setPullDist] = useState(0);
+  const touchStartY = useRef<number | null>(null);
   const [appBgUrl, setAppBgUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -239,8 +241,31 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
-        {/* Page Body */}
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-10">
+        {/* Page Body with Pull-to-Refresh Touch Gesture */}
+        <main
+          onTouchStart={(e) => {
+            if (window.scrollY === 0) touchStartY.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (touchStartY.current === null || window.scrollY > 0) return;
+            const delta = e.touches[0].clientY - touchStartY.current;
+            if (delta > 0 && delta < 110) setPullDist(delta);
+          }}
+          onTouchEnd={() => {
+            if (pullDist > 64) handlePullRefresh();
+            setPullDist(0);
+            touchStartY.current = null;
+          }}
+          className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-10"
+        >
+          {pullDist > 12 && (
+            <div
+              className="text-center text-[11px] font-medium text-rose-500 pb-2 transition-all"
+              style={{ opacity: Math.min(1, pullDist / 64) }}
+            >
+              {pullDist > 64 ? 'Thả để đồng bộ dữ liệu...' : 'Kéo xuống để làm mới'}
+            </div>
+          )}
           {children}
         </main>
       </div>

@@ -19,7 +19,7 @@ import { Input, Textarea } from '@/components/ui/Input';
 export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise<void> }> = ({
   onRefreshContext,
 }) => {
-  const { user, profile, userSettings } = useAuthStore();
+  const { user, profile, couple, coupleSettings, userSettings, setCoupleSettings } = useAuthStore();
   const { themeMode, setThemeMode, addToast } = useUiStore();
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
@@ -312,6 +312,32 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
           <BellRing className="h-4 w-4" />
           Bật & thử thông báo màn hình
         </Button>
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-sm font-semibold">Quyền riêng tư & Dữ liệu vị trí</h2>
+        {couple && (
+          <label className="flex items-center justify-between text-xs cursor-pointer">
+            <span>Lưu vệt lịch sử di chuyển trong ngày</span>
+            <input
+              type="checkbox"
+              checked={Boolean(coupleSettings?.allow_location_history)}
+              onChange={async (e) => {
+                const { data } = await supabase
+                  .from('couple_settings')
+                  .update({ allow_location_history: e.target.checked })
+                  .eq('couple_id', couple.id)
+                  .select()
+                  .single();
+                if (data) setCoupleSettings(data);
+                addToast({
+                  title: e.target.checked ? 'Đã bật lưu lịch sử di chuyển' : 'Đã tắt lưu lịch sử di chuyển',
+                  variant: 'success',
+                });
+              }}
+            />
+          </label>
+        )}
       </Card>
 
       <Card className="space-y-3">
