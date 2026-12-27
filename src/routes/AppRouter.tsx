@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured, supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useAuthSync } from '@/hooks/useAuthSync';
+import { useAutoLocationSync } from '@/hooks/useAutoLocationSync';
 import { useRealtimeCouple } from '@/hooks/useRealtimeCouple';
 import { AppShell } from '@/components/layout/AppShell';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -42,6 +43,7 @@ const PageLoader = () => (
 export const AppRouter: React.FC = () => {
   const { refreshContext } = useAuthSync();
   useRealtimeCouple(refreshContext);
+  useAutoLocationSync();
   const queryClient = useQueryClient();
 
   const { user, isLoading } = useAuthStore();

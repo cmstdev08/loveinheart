@@ -558,8 +558,16 @@ export const LocationPage: React.FC = () => {
           </button>
 
           <div className="pointer-events-auto h-10 px-4 rounded-full bg-slate-900/75 backdrop-blur-md text-white text-xs font-semibold shadow-lg flex items-center gap-2 border border-white/10">
-            <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-            {distanceKm !== null ? `Cách nhau ${distanceKm.toFixed(1)} km` : 'Bump Live'}
+            <span
+              className={`h-2 w-2 rounded-full ${
+                mySession?.mode === 'off' ? 'bg-slate-400' : 'bg-emerald-400 animate-pulse'
+              }`}
+            />
+            {distanceKm !== null
+              ? `Live • Cách nhau ${distanceKm.toFixed(1)} km`
+              : mySession?.mode === 'off'
+              ? 'Đang tạm dừng'
+              : 'Tự động cập nhật Live'}
           </div>
 
           <button
