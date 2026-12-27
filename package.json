@@ -20,6 +20,7 @@
     "@capacitor/device": "^6.0.2",
     "@capacitor/geolocation": "^6.0.2",
     "@capacitor/haptics": "^6.0.2",
+    "@capacitor/ios": "^6.2.4",
     "@capacitor/local-notifications": "^6.1.2",
     "@capacitor/push-notifications": "^6.0.3",
     "@capacitor/splash-screen": "^6.0.3",
