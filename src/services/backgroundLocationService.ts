@@ -1,12 +1,14 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import { supabase } from '@/integrations/supabase/client';
+import { showSystemPhoneNotification } from '@/services/notificationService';
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
 let activeWatcherId: string | null = null;
 let lastUploadedAt = 0;
 let lastSpeedAlertAt = 0;
+let lastNotifCheckAt = new Date().toISOString();
 const MIN_UPLOAD_INTERVAL_MS = 15_000;
 const SPEED_ALERT_COOLDOWN_MS = 60_000;
 
@@ -102,6 +104,27 @@ export async function startBackgroundLocationWatcher(params: {
             title: '⚠️ Cảnh báo vượt tốc độ!',
             body: `${params.displayName || 'Người thương'} đang di chuyển ${Math.round(speedKmh)} km/h (vượt ngưỡng ${limit.max_speed_kmh} km/h).`,
             action_url: '/location',
+          });
+        }
+      }
+
+      // Also pull any new unread notifications when iOS wakes the app in background
+      const { data: newNotifs } = await supabase
+        .from('notifications')
+        .select('id, title, body, action_url, created_at')
+        .eq('user_id', params.userId)
+        .eq('is_read', false)
+        .gt('created_at', lastNotifCheckAt)
+        .order('created_at', { ascending: true })
+        .limit(5);
+
+      if (newNotifs && newNotifs.length > 0) {
+        lastNotifCheckAt = newNotifs[newNotifs.length - 1].created_at;
+        for (const n of newNotifs) {
+          await showSystemPhoneNotification({
+            title: n.title,
+            body: n.body,
+            url: n.action_url,
           });
         }
       }
