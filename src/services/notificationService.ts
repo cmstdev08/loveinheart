@@ -4,6 +4,30 @@ import { PushNotifications } from '@capacitor/push-notifications';
 
 let permissionRequested = false;
 
+export function getNotificationDiagnostic(): {
+  platform: 'native' | 'pwa' | 'web';
+  permission: string;
+  isIosSafariTab: boolean;
+} {
+  if (Capacitor.isNativePlatform()) {
+    return { platform: 'native', permission: 'native', isIosSafariTab: false };
+  }
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+  const isStandalone =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  const perm =
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported';
+
+  return {
+    platform: isStandalone ? 'pwa' : 'web',
+    permission: perm,
+    isIosSafariTab: isIos && !isStandalone,
+  };
+}
+
 export async function requestSystemNotificationPermission(): Promise<boolean> {
   try {
     if (Capacitor.isNativePlatform()) {
@@ -66,7 +90,10 @@ export async function showSystemPhoneNotification(params: {
 
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
+        const reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1000)),
+        ]);
         if (reg) {
           await reg.showNotification(title, {
             body,

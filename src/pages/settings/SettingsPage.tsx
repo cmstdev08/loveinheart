@@ -3,7 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { BellRing, Camera, Download, ImagePlus, LogOut, Moon, Smartphone, Sun } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { authService } from '@/services/authService';
-import { requestSystemNotificationPermission, showSystemPhoneNotification } from '@/services/notificationService';
+import {
+  getNotificationDiagnostic,
+  requestSystemNotificationPermission,
+  showSystemPhoneNotification,
+} from '@/services/notificationService';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { uploadPrivateFile, validateMediaFile } from '@/utils/media';
@@ -23,6 +27,7 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
   const [birthDate, setBirthDate] = useState(profile?.birth_date || '');
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [notifDiag, setNotifDiag] = useState(() => getNotificationDiagnostic());
   const avatarRef = useRef<HTMLInputElement>(null);
 
   const { data: devices = [] } = useQuery({
@@ -264,11 +269,31 @@ export const SettingsPage: React.FC<{ onRefreshContext: (uid: string) => Promise
         <p className="text-xs text-slate-500">
           Nhận banner thông báo tin nhắn, cảnh báo vượt tốc độ, Love Touch và cảm xúc ngay trên màn hình khóa.
         </p>
+        <div className="text-[11px] rounded-xl bg-rose-50/70 dark:bg-white/5 px-3 py-2 text-slate-600 dark:text-slate-300 space-y-1">
+          <p>
+            Trạng thái quyền:{' '}
+            <strong className="text-rose-600">
+              {notifDiag.permission === 'granted' || notifDiag.permission === 'native'
+                ? 'Đã bật'
+                : notifDiag.permission === 'denied'
+                ? 'Đang bị chặn trong Cài đặt'
+                : notifDiag.permission === 'unsupported'
+                ? 'Trình duyệt chưa hỗ trợ'
+                : 'Chưa cấp quyền (hãy bấm nút bên dưới)'}
+            </strong>
+          </p>
+          {notifDiag.isIosSafariTab && (
+            <p className="text-amber-600 dark:text-amber-400">
+              Trên iPhone Safari: bấm <strong>Chia sẻ (⬆️) -&gt; Thêm vào MH chính</strong> rồi mở từ icon ngoài màn hình chính thì iOS mới cho phép hiện thông báo!
+            </p>
+          )}
+        </div>
         <Button
           size="sm"
           variant="soft"
           onClick={async () => {
             const ok = await requestSystemNotificationPermission();
+            setNotifDiag(getNotificationDiagnostic());
             if (ok) {
               await showSystemPhoneNotification({
                 title: 'Love In Heart 💕',

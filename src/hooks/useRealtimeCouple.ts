@@ -20,8 +20,18 @@ export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages', filter: `couple_id=eq.${couple.id}` },
-        () => {
+        (payload) => {
           queryClient.invalidateQueries({ queryKey: ['messages', couple.id] });
+          if (payload.eventType === 'INSERT') {
+            const m = payload.new as { sender_id: string; content: string };
+            if (m.sender_id !== user.id) {
+              showSystemPhoneNotification({
+                title: `${partner?.display_name || 'Người thương'} 💬`,
+                body: m.content || 'Đã gửi một tin nhắn mới',
+                url: '/chat',
+              });
+            }
+          }
         }
       )
       .on(
@@ -71,6 +81,11 @@ export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<
               type: item.touch_type,
               senderName: partner?.display_name || 'Người ấy',
               message: item.message,
+            });
+            showSystemPhoneNotification({
+              title: `Love Touch từ ${partner?.display_name || 'Người ấy'} 💕`,
+              body: item.message || 'Vừa chạm nhẹ bạn!',
+              url: '/touch',
             });
           }
         }
