@@ -178,8 +178,8 @@ export const CrossCoupleChat: React.FC = () => {
                 onClick={() => setSelectedRoomId(r.id)}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors flex items-center gap-2 ${
                   selectedRoomId === r.id
-                    ? 'bg-[#ebf0ec] text-fern-600 dark:bg-fern-600/20'
-                    : 'hover:bg-[#f5f6f4] dark:hover:bg-[#1c221f]'
+                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/20'
+                    : 'hover:bg-rose-50/50 dark:hover:bg-[#1c221f]'
                 }`}
               >
                 <HeartHandshake className="h-4 w-4 shrink-0 text-rose-500" />

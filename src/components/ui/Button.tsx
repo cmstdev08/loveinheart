@@ -25,9 +25,9 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants: Record<string, string> = {
     primary:
-      'bg-fern-600 text-white hover:bg-fern-700 shadow-soft',
+      'bg-gradient-to-r from-rose-500 to-rose-400 text-white hover:from-rose-600 hover:to-rose-500 shadow-soft',
     secondary:
-      'bg-[#f5f6f4] text-slate-700 border border-[#e8eae6] dark:bg-[#1c221f] dark:text-slate-200 dark:border-[#2a312d] hover:bg-[#ebf0ec]',
+      'bg-rose-50/70 text-rose-700 border border-rose-100 dark:bg-[#1c221f] dark:text-slate-200 dark:border-[#2a312d] hover:bg-rose-100',
     soft: 'bg-rose-50 text-rose-600 border border-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/20 hover:bg-rose-100',
     ghost: 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-[#f5f6f4] dark:hover:bg-[#1c221f]',
     danger: 'bg-red-500 text-white hover:bg-red-600',

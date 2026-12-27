@@ -33,7 +33,7 @@ export const LoveDaysCounter: React.FC<LoveDaysCounterProps> = ({
   const d = getDetailedLoveDuration(couple.start_date);
 
   return (
-    <Card className="p-5 sm:p-6 bg-gradient-to-br from-[#fff5f7] via-white to-[#f3f7f4] dark:from-[#1d1418] dark:via-[#151917] dark:to-[#121a16]">
+    <Card className="p-5 sm:p-6 bg-gradient-to-br from-[#fff1f3] via-white to-[#fff5f7] dark:from-[#1f1218] dark:via-[#151917] dark:to-[#1a1116]">
       <div className="flex flex-col items-center text-center space-y-4">
         {/* Avatars + Pulsing Heart */}
         <div className="flex items-center justify-center gap-3 sm:gap-5">
@@ -98,7 +98,7 @@ export const LoveDaysCounter: React.FC<LoveDaysCounterProps> = ({
           </div>
           <div className="h-2 w-full rounded-full bg-[#e8eae6] dark:bg-[#232926] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-rose-500 to-fern-600 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-600 transition-all duration-500"
               style={{ width: `${d.progressPct}%` }}
             />
           </div>

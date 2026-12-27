@@ -87,8 +87,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const sidebarLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors ${
       isActive
-        ? 'bg-[#ebf0ec] text-fern-600 dark:bg-fern-600/20 dark:text-fern-200'
-        : 'text-slate-600 dark:text-slate-400 hover:bg-[#f5f6f4] dark:hover:bg-[#1a1f1c]'
+        ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-200'
+        : 'text-slate-600 dark:text-slate-400 hover:bg-rose-50/50 dark:hover:bg-[#1a1f1c]'
     }`;
 
   return (
@@ -256,7 +256,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 setHubOpen(false);
                 navigate(item.to);
               }}
-              className="flex flex-col items-center gap-2 p-3 rounded-2xl border border-[#e8eae6] dark:border-[#232926] bg-[#fafaf9] dark:bg-[#151917] hover:bg-[#ebf0ec] transition-colors active:scale-95"
+              className="flex flex-col items-center gap-2 p-3 rounded-2xl border border-rose-100/80 dark:border-[#232926] bg-[#fff9fa] dark:bg-[#151917] hover:bg-rose-50 transition-colors active:scale-95"
             >
               <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${item.color}`}>
                 <item.icon className="h-5 w-5" />

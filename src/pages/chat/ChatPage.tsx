@@ -375,7 +375,7 @@ export const ChatPage: React.FC = () => {
       )}
 
       {pinnedMessages.length > 0 && (
-        <div className="px-4 py-2 bg-[#f3f7f4] dark:bg-fern-600/10 border-b border-[#e8eae6] dark:border-[#232926] flex items-center gap-2 text-xs">
+        <div className="px-4 py-2 bg-rose-50 dark:bg-rose-500/10 border-b border-rose-100 dark:border-[#232926] flex items-center gap-2 text-xs">
           <Pin className="h-3.5 w-3.5 text-fern-600 shrink-0" />
           <span className="truncate font-medium">
             Đã ghim: {pinnedMessages[pinnedMessages.length - 1].content}
@@ -498,7 +498,7 @@ export const ChatPage: React.FC = () => {
 
       {/* Reply / Edit Banner */}
       {(replyTo || editingMsg) && (
-        <div className="px-4 py-1.5 bg-[#ebf0ec] dark:bg-[#1a1f1c] text-xs flex items-center justify-between">
+        <div className="px-4 py-1.5 bg-rose-50 dark:bg-[#1a1f1c] text-xs flex items-center justify-between">
           <span className="truncate">
             {editingMsg ? `Đang sửa: ${editingMsg.content}` : `Trả lời: ${replyTo?.content}`}
           </span>
