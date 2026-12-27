@@ -6,7 +6,9 @@ const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('Backg
 
 let activeWatcherId: string | null = null;
 let lastUploadedAt = 0;
+let lastSpeedAlertAt = 0;
 const MIN_UPLOAD_INTERVAL_MS = 15_000;
+const SPEED_ALERT_COOLDOWN_MS = 60_000;
 
 export function isBackgroundWatcherActive(): boolean {
   return activeWatcherId !== null;
@@ -15,6 +17,8 @@ export function isBackgroundWatcherActive(): boolean {
 export async function startBackgroundLocationWatcher(params: {
   coupleId: string;
   userId: string;
+  partnerId?: string;
+  displayName?: string;
   isTemporary?: boolean;
   expiresAt?: string | null;
 }): Promise<boolean> {
@@ -26,11 +30,11 @@ export async function startBackgroundLocationWatcher(params: {
 
   activeWatcherId = await BackgroundGeolocation.addWatcher(
     {
-      backgroundMessage: 'Love In Heart đang chia sẻ vị trí với người thương của bạn.',
+      backgroundMessage: 'Love In Heart đang chia sẻ vị trí & tốc độ với người thương.',
       backgroundTitle: 'Đang chia sẻ vị trí nền',
       requestPermissions: true,
       stale: false,
-      distanceFilter: 25,
+      distanceFilter: 20,
     },
     async (location, error) => {
       if (error) {
@@ -42,7 +46,6 @@ export async function startBackgroundLocationWatcher(params: {
 
       if (!location) return;
 
-      // Auto-stop if temporary sharing expired
       if (params.expiresAt && new Date(params.expiresAt).getTime() <= Date.now()) {
         await stopBackgroundLocationWatcher();
         await supabase
@@ -64,15 +67,44 @@ export async function startBackgroundLocationWatcher(params: {
       if (now - lastUploadedAt < MIN_UPLOAD_INTERVAL_MS) return;
       lastUploadedAt = now;
 
+      const speedKmh =
+        typeof location.speed === 'number' && location.speed >= 0
+          ? Math.round(location.speed * 3.6 * 10) / 10
+          : 0;
+
       await supabase.from('locations').insert({
         couple_id: params.coupleId,
         user_id: params.userId,
         latitude: location.latitude,
         longitude: location.longitude,
         accuracy: location.accuracy ?? null,
+        speed_kmh: speedKmh,
         is_temporary: Boolean(params.isTemporary),
         recorded_at: location.time ? new Date(location.time).toISOString() : new Date().toISOString(),
       });
+
+      // Check partner-configured speed limit
+      if (params.partnerId && speedKmh > 0 && now - lastSpeedAlertAt > SPEED_ALERT_COOLDOWN_MS) {
+        const { data: limit } = await supabase
+          .from('speed_limits')
+          .select('max_speed_kmh, is_enabled')
+          .eq('couple_id', params.coupleId)
+          .eq('target_user_id', params.userId)
+          .maybeSingle();
+
+        if (limit?.is_enabled && speedKmh > limit.max_speed_kmh) {
+          lastSpeedAlertAt = now;
+          await supabase.from('notifications').insert({
+            user_id: params.partnerId,
+            couple_id: params.coupleId,
+            actor_id: params.userId,
+            type: 'speed_alert',
+            title: '⚠️ Cảnh báo vượt tốc độ!',
+            body: `${params.displayName || 'Người thương'} đang di chuyển ${Math.round(speedKmh)} km/h (vượt ngưỡng ${limit.max_speed_kmh} km/h).`,
+            action_url: '/location',
+          });
+        }
+      }
     }
   );
 

@@ -46,6 +46,13 @@ export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'speed_limits', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['speed-limits', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'battery_status', filter: `couple_id=eq.${couple.id}` },
         () => {
           queryClient.invalidateQueries({ queryKey: ['battery', couple.id] });

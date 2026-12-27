@@ -7,12 +7,14 @@ import {
   BatteryCharging,
   Clock,
   Crosshair,
+  Gauge,
   Layers,
   MapPin,
   MessageCircle,
   Navigation,
   PauseCircle,
   Shield,
+  AlertTriangle,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
@@ -27,8 +29,14 @@ import {
   stopBackgroundLocationWatcher,
 } from '@/services/backgroundLocationService';
 import { Avatar } from '@/components/common/Avatar';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import type { BatteryStatus, LocationEntry, LocationSharingSession } from '@/types/database';
+import type {
+  BatteryStatus,
+  LocationEntry,
+  LocationSharingSession,
+  SpeedLimit,
+} from '@/types/database';
 
 interface BatteryManagerLike {
   level: number;
@@ -94,6 +102,9 @@ export const LocationPage: React.FC = () => {
   const [bgActive, setBgActive] = useState(() => isBackgroundWatcherActive());
   const [mapStyle, setMapStyle] = useState<'hybrid' | 'dark' | 'light'>('hybrid');
   const [partnerAvatarSigned, setPartnerAvatarSigned] = useState<string | null>(null);
+  const [partnerLimitInput, setPartnerLimitInput] = useState<number>(60);
+  const [partnerLimitEnabled, setPartnerLimitEnabled] = useState<boolean>(true);
+  const [savingLimit, setSavingLimit] = useState(false);
 
   const coupleId = couple?.id;
 
@@ -149,10 +160,31 @@ export const LocationPage: React.FC = () => {
     },
   });
 
+  const { data: speedLimits = [] } = useQuery({
+    queryKey: ['speed-limits', coupleId],
+    enabled: Boolean(coupleId),
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('speed_limits')
+        .select('*')
+        .eq('couple_id', coupleId!);
+      return (data as SpeedLimit[]) ?? [];
+    },
+  });
+
   const mySession = sharingSessions.find((s) => s.user_id === user?.id);
   const myLoc = locations.find((l) => l.user_id === user?.id);
   const partnerLoc = locations.find((l) => l.user_id === partner?.id);
   const partnerBattery = batteries.find((b) => b.user_id === partner?.id);
+  const limitForMe = speedLimits.find((l) => l.target_user_id === user?.id);
+  const limitForPartner = speedLimits.find((l) => l.target_user_id === partner?.id);
+
+  useEffect(() => {
+    if (limitForPartner) {
+      setPartnerLimitInput(limitForPartner.max_speed_kmh);
+      setPartnerLimitEnabled(limitForPartner.is_enabled);
+    }
+  }, [limitForPartner]);
 
   // Real Battery Status API
   useEffect(() => {
@@ -329,6 +361,7 @@ export const LocationPage: React.FC = () => {
       let lat: number;
       let lng: number;
       let accuracy: number | null = null;
+      let rawSpeedMs: number | null = null;
 
       if (Capacitor.isNativePlatform()) {
         const perm = await Geolocation.requestPermissions();
@@ -339,6 +372,7 @@ export const LocationPage: React.FC = () => {
         lat = pos.coords.latitude;
         lng = pos.coords.longitude;
         accuracy = pos.coords.accuracy;
+        rawSpeedMs = pos.coords.speed;
       } else {
         const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -349,6 +383,18 @@ export const LocationPage: React.FC = () => {
         lat = pos.coords.latitude;
         lng = pos.coords.longitude;
         accuracy = pos.coords.accuracy;
+        rawSpeedMs = pos.coords.speed;
+      }
+
+      let speedKmh = 0;
+      if (typeof rawSpeedMs === 'number' && rawSpeedMs >= 0) {
+        speedKmh = Math.round(rawSpeedMs * 3.6 * 10) / 10;
+      } else if (myLoc) {
+        const dtHours = (Date.now() - new Date(myLoc.recorded_at).getTime()) / 3_600_000;
+        if (dtHours > 0.0005 && dtHours < 0.1) {
+          const distKm = getDistanceKm(myLoc.latitude, myLoc.longitude, lat, lng);
+          speedKmh = Math.min(250, Math.round((distKm / dtHours) * 10) / 10);
+        }
       }
 
       const expiresAt = mode === 'temporary' ? new Date(Date.now() + 3600 * 1000).toISOString() : null;
@@ -370,13 +416,33 @@ export const LocationPage: React.FC = () => {
         latitude: lat,
         longitude: lng,
         accuracy,
+        speed_kmh: speedKmh,
         is_temporary: mode === 'temporary',
       });
+
+      if (limitForMe?.is_enabled && speedKmh > limitForMe.max_speed_kmh && partner) {
+        addToast({
+          title: `⚠️ Vượt ngưỡng tốc độ (${Math.round(speedKmh)} km/h)`,
+          description: `${partner.display_name} đã đặt giới hạn ${limitForMe.max_speed_kmh} km/h cho bạn!`,
+          variant: 'error',
+        });
+        await supabase.from('notifications').insert({
+          user_id: partner.id,
+          couple_id: coupleId,
+          actor_id: user.id,
+          type: 'speed_alert',
+          title: '⚠️ Cảnh báo vượt tốc độ!',
+          body: `${profile?.display_name || 'Người thương'} đang đi ${Math.round(speedKmh)} km/h (ngưỡng ${limitForMe.max_speed_kmh} km/h).`,
+          action_url: '/location',
+        });
+      }
 
       if (Capacitor.isNativePlatform()) {
         const started = await startBackgroundLocationWatcher({
           coupleId,
           userId: user.id,
+          partnerId: partner?.id,
+          displayName: profile?.display_name,
           isTemporary: mode === 'temporary',
           expiresAt,
         });
@@ -425,6 +491,42 @@ export const LocationPage: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['loc-sessions', coupleId] });
     addToast({ title: 'Đã tạm dừng chia sẻ vị trí', variant: 'default' });
   };
+
+  const savePartnerSpeedLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !partner || !coupleId) return;
+    setSavingLimit(true);
+    try {
+      const clamped = Math.max(10, Math.min(250, Math.round(partnerLimitInput)));
+      const { error } = await supabase.from('speed_limits').upsert(
+        {
+          couple_id: coupleId,
+          target_user_id: partner.id,
+          set_by_user_id: user.id,
+          max_speed_kmh: clamped,
+          is_enabled: partnerLimitEnabled,
+        },
+        { onConflict: 'couple_id,target_user_id' }
+      );
+      if (error) throw error;
+      queryClient.invalidateQueries({ queryKey: ['speed-limits', coupleId] });
+      addToast({
+        title: `Đã đặt ngưỡng ${clamped} km/h cho ${partner.display_name}`,
+        variant: 'success',
+      });
+    } catch (err) {
+      addToast({ title: 'Không thể lưu ngưỡng', description: (err as Error).message, variant: 'error' });
+    } finally {
+      setSavingLimit(false);
+    }
+  };
+
+  const mySpeed = Math.round(myLoc?.speed_kmh ?? 0);
+  const partnerSpeed = Math.round(partnerLoc?.speed_kmh ?? 0);
+  const myOverLimit = Boolean(limitForMe?.is_enabled && mySpeed > limitForMe.max_speed_kmh);
+  const partnerOverLimit = Boolean(
+    limitForPartner?.is_enabled && partnerSpeed > limitForPartner.max_speed_kmh
+  );
 
   const distanceKm =
     myLoc && partnerLoc
@@ -538,6 +640,20 @@ export const LocationPage: React.FC = () => {
           </p>
           <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <Gauge className="h-4 w-4 text-blue-500" />
+              Tốc độ hiện tại
+            </span>
+            <span className={`font-bold ${myOverLimit ? 'text-red-500' : ''}`}>
+              {mySpeed} km/h {myOverLimit ? `⚠️ Vượt ${limitForMe?.max_speed_kmh}` : ''}
+            </span>
+          </div>
+          {limitForMe?.is_enabled && (
+            <p className="text-[11px] text-slate-400">
+              {partner?.display_name || 'Người thương'} đặt giới hạn cho bạn: {limitForMe.max_speed_kmh} km/h
+            </p>
+          )}
+          <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
               {myBattery?.charging ? (
                 <BatteryCharging className="h-4 w-4 text-emerald-500" />
               ) : (
@@ -565,6 +681,16 @@ export const LocationPage: React.FC = () => {
           </p>
           <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <Gauge className="h-4 w-4 text-rose-500" />
+              Tốc độ hiện tại
+            </span>
+            <span className={`font-bold ${partnerOverLimit ? 'text-red-500' : ''}`}>
+              {partnerSpeed} km/h{' '}
+              {partnerOverLimit ? `⚠️ Vượt ${limitForPartner?.max_speed_kmh}` : ''}
+            </span>
+          </div>
+          <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
               {partnerBattery?.is_charging ? (
                 <BatteryCharging className="h-4 w-4 text-emerald-500" />
               ) : (
@@ -580,6 +706,47 @@ export const LocationPage: React.FC = () => {
           </div>
         </Card>
       </div>
+
+      {/* Partner Speed Limit Configuration */}
+      {partner && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-500" />
+              <h3 className="text-sm font-semibold">
+                Đặt ngưỡng cảnh báo tốc độ cho {partner.display_name}
+              </h3>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={partnerLimitEnabled}
+                onChange={(e) => setPartnerLimitEnabled(e.target.checked)}
+              />
+              <span>Bật cảnh báo</span>
+            </label>
+          </div>
+          <form onSubmit={savePartnerSpeedLimit} className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex-1 flex items-center gap-3">
+              <input
+                type="range"
+                min={10}
+                max={150}
+                step={5}
+                value={partnerLimitInput}
+                onChange={(e) => setPartnerLimitInput(Number(e.target.value))}
+                className="flex-1 accent-rose-500"
+              />
+              <span className="w-20 text-right text-sm font-bold text-rose-600 tabular-nums">
+                {partnerLimitInput} km/h
+              </span>
+            </div>
+            <Button type="submit" size="sm" loading={savingLimit}>
+              Lưu ngưỡng
+            </Button>
+          </form>
+        </Card>
+      )}
     </div>
   );
 };

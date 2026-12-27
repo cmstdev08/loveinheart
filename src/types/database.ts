@@ -87,9 +87,20 @@ export interface LocationEntry {
   latitude: number;
   longitude: number;
   accuracy: number | null;
+  speed_kmh: number | null;
   address_label: string | null;
   is_temporary: boolean;
   recorded_at: string;
+}
+
+export interface SpeedLimit {
+  id: string;
+  couple_id: string;
+  target_user_id: string;
+  set_by_user_id: string;
+  max_speed_kmh: number;
+  is_enabled: boolean;
+  updated_at: string;
 }
 
 export interface LocationSharingSession {
