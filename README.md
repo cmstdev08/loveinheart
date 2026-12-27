@@ -44,7 +44,17 @@ npm run dev
    - `VITE_SUPABASE_ANON_KEY`
 4. `vercel.json` đã cấu hình sẵn SPA rewrite và security headers. Nhấn **Deploy**.
 
-## 4. Build ứng dụng iOS (.ipa) bằng Xcode trên macOS
+## 4. Build ứng dụng iOS (.ipa)
+
+### Cách A: Build tự động trên GitHub Actions (Không cần máy Mac)
+Repo đã có sẵn workflow [.github/workflows/build-ios-ipa.yml](.github/workflows/build-ios-ipa.yml):
+1. Vào GitHub Repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**, thêm 2 biến:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+2. Vào tab **Actions -> Build iOS IPA -> Run workflow**.
+3. Sau khi chạy xong (~3–5 phút), tải file **`LoveInHeart-unsigned-ipa`** ở mục **Artifacts** (có thể cài lên iPhone qua Sideloadly / AltStore / TrollStore, hoặc ký bằng chứng chỉ Apple Developer).
+
+### Cách B: Build trực tiếp bằng Xcode trên macOS
 
 > Lưu ý: Build `.ipa` yêu cầu máy macOS có cài đặt **Xcode** và tài khoản Apple Developer.
 
