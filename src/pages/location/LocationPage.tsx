@@ -5,6 +5,11 @@ import { Battery, BatteryCharging, Clock, MapPin, Navigation, PauseCircle, Shiel
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  isBackgroundWatcherActive,
+  startBackgroundLocationWatcher,
+  stopBackgroundLocationWatcher,
+} from '@/services/backgroundLocationService';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { formatRelativeVi, getDistanceKm } from '@/utils/date';
@@ -31,6 +36,7 @@ export const LocationPage: React.FC = () => {
   const [batterySupported, setBatterySupported] = useState<boolean>(false);
   const [myBattery, setMyBattery] = useState<{ level: number; charging: boolean } | null>(null);
   const [updatingLoc, setUpdatingLoc] = useState(false);
+  const [bgActive, setBgActive] = useState(() => isBackgroundWatcherActive());
 
   const coupleId = couple?.id;
 
@@ -245,6 +251,16 @@ export const LocationPage: React.FC = () => {
         is_temporary: mode === 'temporary',
       });
 
+      if (Capacitor.isNativePlatform()) {
+        const started = await startBackgroundLocationWatcher({
+          coupleId,
+          userId: user.id,
+          isTemporary: mode === 'temporary',
+          expiresAt,
+        });
+        setBgActive(started);
+      }
+
       queryClient.invalidateQueries({ queryKey: ['locations', coupleId] });
       queryClient.invalidateQueries({ queryKey: ['loc-sessions', coupleId] });
       addToast({ title: 'Đã cập nhật vị trí thực tế của bạn', variant: 'success' });
@@ -261,6 +277,8 @@ export const LocationPage: React.FC = () => {
 
   const stopSharing = async () => {
     if (!user || !coupleId) return;
+    await stopBackgroundLocationWatcher();
+    setBgActive(false);
     await supabase.from('location_sharing_sessions').upsert(
       {
         couple_id: coupleId,
@@ -338,7 +356,7 @@ export const LocationPage: React.FC = () => {
           </div>
           <span className="text-[11px] text-slate-400 flex items-center gap-1">
             <Shield className="h-3.5 w-3.5" />
-            Opt-in GPS
+            {bgActive ? 'Chạy nền iOS/Android đang bật' : 'Opt-in GPS'}
           </span>
         </div>
       </Card>

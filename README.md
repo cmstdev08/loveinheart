@@ -63,12 +63,14 @@ npx cap sync
 npx cap open ios
 ```
 
-### Quyền hệ thống cần khai báo trong `ios/App/App/Info.plist`:
-- `NSLocationWhenInUseUsageDescription`: Chia sẻ vị trí hiện tại với người yêu.
-- `NSLocationAlwaysAndWhenInUseUsageDescription`: Cập nhật vị trí nền (nếu bật).
-- `NSCameraUsageDescription`: Chụp ảnh kỷ niệm và avatar.
-- `NSPhotoLibraryUsageDescription`: Chọn ảnh/video tải lên thư viện chung.
-- `NSMicrophoneUsageDescription`: Ghi âm tin nhắn thoại trong Love Chat.
+### Quyền hệ thống & Chạy nền iOS (.ipa) cần khai báo trong `ios/App/App/Info.plist`:
+- Xem mẫu đầy đủ tại `ios-widget-extension/Info.plist.snippet`:
+  - `UIBackgroundModes`: `location`, `fetch`, `remote-notification` (Trong Xcode: **Signing & Capabilities -> + Capability -> Background Modes -> tích chọn `Location updates`**).
+  - `NSLocationWhenInUseUsageDescription`: Chia sẻ vị trí hiện tại với người yêu.
+  - `NSLocationAlwaysAndWhenInUseUsageDescription`: Cho phép cập nhật vị trí nền khi khóa màn hình với 4G/5G/WiFi (chọn quyền **Always / Luôn luôn** trên iPhone).
+  - `NSCameraUsageDescription`: Chụp ảnh kỷ niệm và avatar.
+  - `NSPhotoLibraryUsageDescription`: Chọn ảnh/video tải lên thư viện chung.
+  - `NSMicrophoneUsageDescription`: Ghi âm tin nhắn thoại trong Love Chat.
 
 ### Thêm iOS Home Screen Widget (WidgetKit):
 1. Trong Xcode: **File -> New -> Target -> Widget Extension** (`LoveInHeartWidget`).

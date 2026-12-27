@@ -18,7 +18,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { formatViDate, getDaysTogether, getNextAnniversaryCountdown } from '@/utils/date';
-import { Avatar } from '@/components/common/Avatar';
+import { LoveDaysCounter } from '@/components/common/LoveDaysCounter';
 import { PrivateImage } from '@/components/common/PrivateImage';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -165,39 +165,17 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* Couple Hero Card */}
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="flex items-center -space-x-3">
-                <Avatar src={profile?.avatar_url} name={profile?.display_name} size="lg" ring />
-                <div className="z-10 h-7 w-7 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-sm animate-pulse-heart">
-                  <Heart className="h-3.5 w-3.5 fill-white" />
-                </div>
-                <Avatar src={partner?.avatar_url} name={partner?.display_name} size="lg" ring />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-                  {couple?.name || `${profile?.display_name} & ${partner?.display_name}`}
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Bên nhau <span className="font-semibold text-fern-600">{daysTogether} ngày</span> • Kỷ
-                  niệm tiếp theo còn {nextAnniv.days} ngày
-                </p>
-                {partnerMood && (
-                  <p className="text-xs text-rose-500 mt-1">
-                    {partner?.display_name}: {partnerMood.emoji}{' '}
-                    {partnerMood.note || 'Đang cập nhật tâm trạng'}
-                  </p>
-                )}
-              </div>
-            </div>
-            <Button variant="soft" size="sm" onClick={sendQuickHeart} className="shrink-0">
-              <Heart className="h-4 w-4 fill-rose-500" />
-              Gửi trái tim
-            </Button>
-          </div>
-        </Card>
+        {/* Dedicated Love Days Counter Hero */}
+        {couple && (
+          <LoveDaysCounter
+            couple={couple}
+            profile={profile}
+            partner={partner ?? null}
+            partnerMood={partnerMood}
+            onSendHeart={sendQuickHeart}
+            onEditDate={() => navigate('/couple')}
+          />
+        )}
 
         {/* Fernwhistle Card List: Recent Journals & Upcoming Countdowns */}
         <section className="space-y-3">
