@@ -20,7 +20,7 @@
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, sans-serif;
     overscroll-behavior-y: contain;
-    background-color: #ffffff;
+    background-color: #fff8fa;
     color: #111827;
   }
 
@@ -38,10 +38,10 @@
     padding-bottom: max(env(safe-area-inset-bottom), 12px);
   }
   .glass-card {
-    @apply bg-white dark:bg-[#151917] border border-[#e8eae6] dark:border-[#232926] shadow-card;
+    @apply bg-white dark:bg-[#151917] border border-rose-100 dark:border-[#232926] shadow-card;
   }
   .romantic-gradient {
-    background-color: #ffffff;
+    background-color: #fff8fa;
   }
   .dark .romantic-gradient {
     background-color: #0e1110;

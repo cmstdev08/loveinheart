@@ -92,9 +92,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     }`;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0e1110] flex">
-      {/* Fernwhistle Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#e8eae6] dark:border-[#232926] bg-white dark:bg-[#111513] px-3 py-4 overflow-y-auto no-scrollbar">
+    <div className="min-h-screen bg-[#fff8fa] dark:bg-[#0e1110] flex">
+      {/* Fernwhistle-style Clean Sidebar in Romantic Pink */}
+      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-rose-100 dark:border-[#232926] bg-[#fff5f7] dark:bg-[#111513] px-3 py-4 overflow-y-auto no-scrollbar">
         <button
           onClick={() => navigate('/home')}
           className="flex items-center gap-2.5 px-2.5 mb-5 text-left"
@@ -150,7 +150,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main Column */}
       <div className="flex-1 lg:pl-60 flex flex-col min-h-screen">
         {/* Crisp Fernwhistle Top Bar */}
-        <header className="sticky top-0 z-30 safe-top px-4 sm:px-6 py-2.5 bg-white/90 dark:bg-[#0e1110]/90 backdrop-blur-md border-b border-[#e8eae6] dark:border-[#232926]">
+        <header className="sticky top-0 z-30 safe-top px-4 sm:px-6 py-2.5 bg-[#fff8fa]/90 dark:bg-[#0e1110]/90 backdrop-blur-md border-b border-rose-100 dark:border-[#232926]">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 h-10">
             <div className="flex items-center gap-2.5 lg:hidden">
               <button onClick={handlePullRefresh} className="flex items-center gap-2">
