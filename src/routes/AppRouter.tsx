@@ -36,6 +36,12 @@ const NotificationsPage = lazy(() =>
 );
 const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AdminPage = lazy(() => import('@/pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const TimeCapsulePage = lazy(() =>
+  import('@/pages/capsule/TimeCapsulePage').then((m) => ({ default: m.TimeCapsulePage }))
+);
+const TimelinePage = lazy(() =>
+  import('@/pages/timeline/TimelinePage').then((m) => ({ default: m.TimelinePage }))
+);
 
 const PageLoader = () => <RomanticLoader label="Đang mở trang..." />;
 
@@ -123,6 +129,8 @@ export const AppRouter: React.FC = () => {
           <Route path="/games" element={<GamesPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage onRefreshContext={refreshContext} />} />
+          <Route path="/capsule" element={<TimeCapsulePage />} />
+          <Route path="/timeline" element={<TimelinePage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>

@@ -37,7 +37,7 @@ import type {
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, profile, partner, couple, coupleSettings } = useAuthStore();
+  const { user, profile, partner, couple, coupleSettings, setProfile } = useAuthStore();
   const { addToast } = useUiStore();
 
   const isPaired = couple?.status === 'active';
@@ -154,6 +154,18 @@ export const HomePage: React.FC = () => {
       ? getDistanceKm(myLoc.latitude, myLoc.longitude, partnerLoc.latitude, partnerLoc.longitude)
       : null;
 
+  const updateLiveStatus = async (status: string) => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('profiles')
+      .update({ current_status: status, status_updated_at: new Date().toISOString() })
+      .eq('id', user.id)
+      .select()
+      .single();
+    if (data) setProfile(data);
+    addToast({ title: `Trạng thái: ${status}`, variant: 'love' });
+  };
+
   const quickPills = [
     { to: '/chat', label: 'Nhắn tin', short: 'Ch', bg: 'bg-sky-600', icon: MessageCircleHeart },
     { to: '/location', label: 'Vị trí', short: 'Vt', bg: 'bg-fern-600', icon: MapPin },
@@ -206,6 +218,43 @@ export const HomePage: React.FC = () => {
             onEditDate={() => navigate('/couple')}
           />
         )}
+
+        {/* Bump Live Status Pills */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Trạng thái hiện tại của bạn
+            </span>
+            {partner?.current_status && (
+              <span className="text-[11px] text-rose-500 font-medium">
+                {partner.display_name}: {partner.current_status}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {[
+              '🥰 Đang nhớ bạn',
+              '💼 Đang làm việc',
+              '🚗 Đang đi đường',
+              '🎧 Đang nghe nhạc',
+              '☕ Đang chill',
+              '🍽️ Đang ăn cơm',
+              '😴 Sắp đi ngủ',
+            ].map((st) => (
+              <button
+                key={st}
+                onClick={() => updateLiveStatus(st)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium shrink-0 border transition-colors ${
+                  profile?.current_status === st
+                    ? 'bg-rose-500 text-white border-rose-500'
+                    : 'bg-white dark:bg-[#151917] border-rose-100 dark:border-[#232926] hover:bg-rose-50'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* Love8 2x2 Quick Widgets Grid */}
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

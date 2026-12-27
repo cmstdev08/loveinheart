@@ -22,6 +22,8 @@ export interface Profile {
   birth_date: string | null;
   gender: GenderType | null;
   is_banned: boolean;
+  current_status?: string | null;
+  status_updated_at?: string | null;
   last_seen_at: string | null;
   created_at: string;
   updated_at: string;
@@ -365,4 +367,17 @@ export interface GameSession {
   state: Record<string, unknown>;
   score: number;
   created_at: string;
+}
+
+export interface TimeCapsule {
+  id: string;
+  couple_id: string;
+  author_id: string;
+  recipient_id: string;
+  title: string;
+  content: string | null;
+  unlock_at: string;
+  opened_at: string | null;
+  created_at: string;
+  is_unlocked: boolean;
 }

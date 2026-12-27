@@ -20,6 +20,8 @@ import {
   Gamepad2,
   ShieldCheck,
   Flame,
+  Hourglass,
+  History,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { Modal } from '@/components/ui/Modal';
@@ -93,6 +95,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     { to: '/gallery', icon: Images, label: 'Thư viện ảnh', color: 'bg-sky-50 text-sky-600' },
     { to: '/mood', icon: Smile, label: 'Cảm xúc', color: 'bg-amber-50 text-amber-600' },
     { to: '/countdown', icon: Timer, label: 'Đếm ngược', color: 'bg-indigo-50 text-indigo-600' },
+    { to: '/timeline', icon: History, label: 'Dòng thời gian', color: 'bg-pink-50 text-pink-600' },
+    { to: '/capsule', icon: Hourglass, label: 'Thư tương lai', color: 'bg-purple-50 text-purple-600' },
     { to: '/map', icon: MapPinned, label: 'Bản đồ kỷ niệm', color: 'bg-fern-50 text-fern-600' },
   ];
 
