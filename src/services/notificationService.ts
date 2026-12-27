@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { PushNotifications } from '@capacitor/push-notifications';
 
 let permissionRequested = false;
 
@@ -32,14 +31,6 @@ export async function requestSystemNotificationPermission(): Promise<boolean> {
   try {
     if (Capacitor.isNativePlatform()) {
       const localPerm = await LocalNotifications.requestPermissions();
-      try {
-        const pushPerm = await PushNotifications.requestPermissions();
-        if (pushPerm.receive === 'granted') {
-          await PushNotifications.register();
-        }
-      } catch {
-        // Push capability optional if cert lacks APNs entitlement (e.g. ESign free cert)
-      }
       return localPerm.display === 'granted';
     }
 
@@ -71,16 +62,20 @@ export async function showSystemPhoneNotification(params: {
   const { title, body, url = '/home' } = params;
   try {
     if (Capacitor.isNativePlatform()) {
-      const perm = await LocalNotifications.checkPermissions();
+      let perm = await LocalNotifications.checkPermissions();
+      if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') {
+        perm = await LocalNotifications.requestPermissions();
+      }
       if (perm.display !== 'granted') return;
 
+      // iOS UNTimeIntervalNotificationTrigger requires a strictly future timestamp (>= 1s)
       await LocalNotifications.schedule({
         notifications: [
           {
-            id: Math.floor(Date.now() % 2_000_000_000),
+            id: Math.floor(Math.random() * 1_000_000_000),
             title,
             body,
-            schedule: { at: new Date(Date.now() + 150) },
+            schedule: { at: new Date(Date.now() + 1000) },
             extra: { url },
           },
         ],
