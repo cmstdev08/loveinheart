@@ -79,3 +79,9 @@
 .bump-marker-pulse {
   animation: bumpPulse 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}

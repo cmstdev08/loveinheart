@@ -7,7 +7,7 @@ import { useAuthSync } from '@/hooks/useAuthSync';
 import { useAutoLocationSync } from '@/hooks/useAutoLocationSync';
 import { useRealtimeCouple } from '@/hooks/useRealtimeCouple';
 import { AppShell } from '@/components/layout/AppShell';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { RomanticLoader } from '@/components/common/RomanticLoader';
 import { SetupEnvPage } from '@/pages/auth/SetupEnvPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
@@ -33,12 +33,7 @@ const NotificationsPage = lazy(() =>
 const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AdminPage = lazy(() => import('@/pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
-const PageLoader = () => (
-  <div className="space-y-4 py-4">
-    <Skeleton className="h-24 w-full" />
-    <Skeleton className="h-40 w-full" />
-  </div>
-);
+const PageLoader = () => <RomanticLoader label="Đang mở trang..." />;
 
 export const AppRouter: React.FC = () => {
   const { refreshContext } = useAuthSync();
@@ -66,14 +61,7 @@ export const AppRouter: React.FC = () => {
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-3">
-          <Skeleton className="h-12 w-48 mx-auto" />
-          <Skeleton className="h-32 w-full" />
-        </div>
-      </div>
-    );
+    return <RomanticLoader fullScreen label="Đang kết nối nhịp đập hai bạn..." />;
   }
 
   if (!user) {
