@@ -248,7 +248,7 @@ export const LocationPage: React.FC = () => {
   // Initialize Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
-    const map = L.map(mapContainerRef.current, { zoomControl: false }).setView([15.8801, 108.338], 13);
+    const map = L.map(mapContainerRef.current, { zoomControl: false, attributionControl: false }).setView([15.8801, 108.338], 13);
     tileGroupRef.current = L.layerGroup().addTo(map);
     markersRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;

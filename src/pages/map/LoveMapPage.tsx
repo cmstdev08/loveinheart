@@ -44,7 +44,7 @@ export const LoveMapPage: React.FC = () => {
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
-    const map = L.map(mapElRef.current, { zoomControl: false }).setView([21.0285, 105.8542], 12);
+    const map = L.map(mapElRef.current, { zoomControl: false, attributionControl: false }).setView([21.0285, 105.8542], 12);
     const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN as string | undefined;
     if (mapboxToken) {
       L.tileLayer(
