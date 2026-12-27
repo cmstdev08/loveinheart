@@ -1,0 +1,30 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Build
+dist
+dist-ssr
+*.local
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Capacitor native builds
+ios/App/Pods
+ios/App/build
+android/.gradle
+android/app/build
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

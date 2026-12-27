@@ -1,0 +1,92 @@
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuthStore } from '@/stores/authStore';
+import { useUiStore } from '@/stores/uiStore';
+import { triggerHaptic } from '@/utils/haptics';
+import type { LoveInteraction } from '@/types/database';
+
+export function useRealtimeCouple(onRefreshContext: (userId: string) => Promise<void>) {
+  const queryClient = useQueryClient();
+  const { user, couple, partner } = useAuthStore();
+  const { triggerTouchEffect, addToast } = useUiStore();
+
+  useEffect(() => {
+    if (!user || !couple?.id) return;
+
+    const channel = supabase
+      .channel(`couple-room:${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'messages', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['messages', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'moods', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['moods', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pets', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['pet', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'locations', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['locations', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'battery_status', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['battery', couple.id] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'interactions', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const item = payload.new as LoveInteraction;
+          queryClient.invalidateQueries({ queryKey: ['interactions', couple.id] });
+          if (item.sender_id !== user.id) {
+            triggerHaptic('heavy');
+            triggerTouchEffect({
+              type: item.touch_type,
+              senderName: partner?.display_name || 'Người ấy',
+              message: item.message,
+            });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
+          const n = payload.new as { title: string; body: string };
+          addToast({ title: n.title, description: n.body, variant: 'love' });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'couple_members', filter: `couple_id=eq.${couple.id}` },
+        () => {
+          onRefreshContext(user.id);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, couple?.id, partner?.display_name, queryClient, triggerTouchEffect, addToast, onRefreshContext]);
+}
