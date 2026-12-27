@@ -36,7 +36,7 @@ export async function startBackgroundLocationWatcher(params: {
       backgroundTitle: 'Đang chia sẻ vị trí nền',
       requestPermissions: true,
       stale: false,
-      distanceFilter: 20,
+      distanceFilter: 10,
     },
     async (location, error) => {
       if (error) {

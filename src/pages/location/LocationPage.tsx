@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { Device } from '@capacitor/device';
 import { Geolocation } from '@capacitor/geolocation';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/authStore';
@@ -202,9 +203,45 @@ export const LocationPage: React.FC = () => {
     }
   }, [limitForPartner]);
 
-  // Real Battery Status API
+  // Real Battery Status: Native Capacitor Device.getBatteryInfo() on iOS/Android, or Web Battery API
   useEffect(() => {
     if (!user || !coupleId) return;
+
+    if (Capacitor.isNativePlatform()) {
+      let active = true;
+      const syncNativeBattery = async () => {
+        try {
+          const info = await Device.getBatteryInfo();
+          if (!active || typeof info.batteryLevel !== 'number') return;
+          const lvl = Math.round(info.batteryLevel * 100);
+          const charging = Boolean(info.isCharging);
+          setBatterySupported(true);
+          setMyBattery({ level: lvl, charging });
+          await supabase.from('battery_status').upsert(
+            {
+              couple_id: coupleId,
+              user_id: user.id,
+              level: lvl,
+              is_charging: charging,
+              is_supported: true,
+              platform: Capacitor.getPlatform(),
+            },
+            { onConflict: 'couple_id,user_id' }
+          );
+          queryClient.invalidateQueries({ queryKey: ['battery', coupleId] });
+        } catch {
+          // Ignore if unavailable
+        }
+      };
+
+      syncNativeBattery();
+      const intervalId = setInterval(syncNativeBattery, 30_000);
+      return () => {
+        active = false;
+        clearInterval(intervalId);
+      };
+    }
+
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManagerLike> };
 
     if (typeof nav.getBattery !== 'function') {
