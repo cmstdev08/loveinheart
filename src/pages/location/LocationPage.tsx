@@ -1,18 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Battery, BatteryCharging, Clock, MapPin, Navigation, PauseCircle, Shield } from 'lucide-react';
+import {
+  Battery,
+  BatteryCharging,
+  Clock,
+  Layers,
+  MapPin,
+  Navigation,
+  PauseCircle,
+  Shield,
+} from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuthStore } from '@/stores/authStore';
+import { useUiStore } from '@/stores/uiStore';
+import { formatRelativeVi, getDistanceKm } from '@/utils/date';
 import {
   isBackgroundWatcherActive,
   startBackgroundLocationWatcher,
   stopBackgroundLocationWatcher,
 } from '@/services/backgroundLocationService';
-import { useAuthStore } from '@/stores/authStore';
-import { useUiStore } from '@/stores/uiStore';
-import { formatRelativeVi, getDistanceKm } from '@/utils/date';
+import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { BatteryStatus, LocationEntry, LocationSharingSession } from '@/types/database';
@@ -24,12 +34,40 @@ interface BatteryManagerLike {
   removeEventListener: (type: string, listener: () => void) => void;
 }
 
+function buildBumpMarkerHtml(params: {
+  label: string;
+  initial: string;
+  color: string;
+  batteryText?: string | null;
+}) {
+  const { label, initial, color, batteryText } = params;
+  return `
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-80%);">
+      <div style="position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;">
+        <span class="bump-marker-pulse" style="position:absolute;inset:0;border-radius:9999px;background:${color};opacity:0.45;"></span>
+        <div style="position:relative;width:44px;height:44px;border-radius:9999px;background:linear-gradient(135deg,${color},#fb718d);border:3px solid #ffffff;box-shadow:0 8px 20px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;">
+          ${initial}
+        </div>
+        ${
+          batteryText
+            ? `<span style="position:absolute;bottom:-6px;right:-8px;background:#111827;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9999px;border:2px solid #fff;">${batteryText}</span>`
+            : ''
+        }
+      </div>
+      <div style="margin-top:6px;background:rgba(17,24,39,0.88);backdrop-filter:blur(8px);color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:9999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.2);">
+        ${label}
+      </div>
+    </div>
+  `;
+}
+
 export const LocationPage: React.FC = () => {
-  const { user, partner, couple } = useAuthStore();
+  const { user, profile, partner, couple } = useAuthStore();
   const { addToast } = useUiStore();
   const queryClient = useQueryClient();
 
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<L.LayerGroup | null>(null);
 
@@ -37,6 +75,7 @@ export const LocationPage: React.FC = () => {
   const [myBattery, setMyBattery] = useState<{ level: number; charging: boolean } | null>(null);
   const [updatingLoc, setUpdatingLoc] = useState(false);
   const [bgActive, setBgActive] = useState(() => isBackgroundWatcherActive());
+  const [mapStyle, setMapStyle] = useState<'dark' | 'light' | 'satellite'>('dark');
 
   const coupleId = couple?.id;
 
@@ -83,7 +122,7 @@ export const LocationPage: React.FC = () => {
   const partnerLoc = locations.find((l) => l.user_id === partner?.id);
   const partnerBattery = batteries.find((b) => b.user_id === partner?.id);
 
-  // Real Battery Status API (only when supported, never fabricated)
+  // Real Battery Status API (only when supported)
   useEffect(() => {
     if (!user || !coupleId) return;
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManagerLike> };
@@ -145,29 +184,43 @@ export const LocationPage: React.FC = () => {
   // Initialize Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
-    const map = L.map(mapContainerRef.current, { zoomControl: false }).setView([21.0285, 105.8542], 12);
-    const mapboxToken = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN as string | undefined;
-    if (mapboxToken) {
-      L.tileLayer(
-        `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`,
-        { attribution: '&copy; Mapbox &copy; OpenStreetMap', tileSize: 512, zoomOffset: -1 }
-      ).addTo(map);
-    } else {
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
-    }
+    const map = L.map(mapContainerRef.current, { zoomControl: false }).setView([10.7769, 106.7009], 13);
     markersRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
     return () => {
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
     };
   }, []);
 
-  // Update markers when locations change
+  // Switch Map Tile Layer (Bump-style Dark / Light / Satellite)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+
+    const url =
+      mapStyle === 'satellite'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+    const layer = L.tileLayer(url, {
+      attribution:
+        mapStyle === 'satellite'
+          ? '&copy; Esri World Imagery'
+          : '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    tileLayerRef.current = layer;
+  }, [mapStyle]);
+
+  // Update Bump-style Avatar Markers + Connecting Heart Line
   useEffect(() => {
     const map = mapRef.current;
     const group = markersRef.current;
@@ -176,38 +229,67 @@ export const LocationPage: React.FC = () => {
     group.clearLayers();
     const bounds: L.LatLngExpression[] = [];
 
+    if (myLoc && partnerLoc) {
+      L.polyline(
+        [
+          [myLoc.latitude, myLoc.longitude],
+          [partnerLoc.latitude, partnerLoc.longitude],
+        ],
+        {
+          color: '#f43f67',
+          weight: 3,
+          dashArray: '8 8',
+          opacity: 0.85,
+        }
+      ).addTo(group);
+    }
+
     if (myLoc) {
-      L.circleMarker([myLoc.latitude, myLoc.longitude], {
-        radius: 9,
-        fillColor: '#1b5e3f',
-        color: '#ffffff',
-        weight: 3,
-        fillOpacity: 1,
-      })
-        .bindPopup('Vị trí của bạn')
-        .addTo(group);
+      const myInitial = (profile?.display_name || 'B')[0].toUpperCase();
+      const icon = L.divIcon({
+        className: '',
+        html: buildBumpMarkerHtml({
+          label: 'Bạn',
+          initial: myInitial,
+          color: '#3b82f6',
+          batteryText: batterySupported && myBattery ? `${myBattery.level}%` : null,
+        }),
+        iconSize: [0, 0],
+      });
+      L.marker([myLoc.latitude, myLoc.longitude], { icon }).addTo(group);
       bounds.push([myLoc.latitude, myLoc.longitude]);
     }
 
     if (partnerLoc) {
-      L.circleMarker([partnerLoc.latitude, partnerLoc.longitude], {
-        radius: 9,
-        fillColor: '#e14b66',
-        color: '#ffffff',
-        weight: 3,
-        fillOpacity: 1,
-      })
-        .bindPopup(partner?.display_name || 'Người thương')
-        .addTo(group);
+      const pInitial = (partner?.display_name || 'N')[0].toUpperCase();
+      const icon = L.divIcon({
+        className: '',
+        html: buildBumpMarkerHtml({
+          label: partner?.display_name || 'Người thương',
+          initial: pInitial,
+          color: '#e11d4f',
+          batteryText:
+            partnerBattery?.is_supported && partnerBattery.level !== null
+              ? `${partnerBattery.level}%`
+              : null,
+        }),
+        iconSize: [0, 0],
+      });
+      L.marker([partnerLoc.latitude, partnerLoc.longitude], { icon }).addTo(group);
       bounds.push([partnerLoc.latitude, partnerLoc.longitude]);
     }
 
     if (bounds.length === 1) {
-      map.setView(bounds[0], 14);
+      map.setView(bounds[0], 15);
     } else if (bounds.length === 2) {
-      map.fitBounds(L.latLngBounds(bounds), { padding: [45, 45] });
+      map.fitBounds(L.latLngBounds(bounds), { padding: [65, 65] });
     }
-  }, [myLoc, partnerLoc, partner?.display_name]);
+  }, [myLoc, partnerLoc, profile?.display_name, partner?.display_name, batterySupported, myBattery, partnerBattery]);
+
+  const flyTo = (loc?: LocationEntry) => {
+    if (!loc || !mapRef.current) return;
+    mapRef.current.flyTo([loc.latitude, loc.longitude], 16, { duration: 0.9 });
+  };
 
   const updateCurrentLocation = async (mode: 'continuous' | 'temporary') => {
     if (!user || !coupleId) return;
@@ -318,33 +400,66 @@ export const LocationPage: React.FC = () => {
       ? getDistanceKm(myLoc.latitude, myLoc.longitude, partnerLoc.latitude, partnerLoc.longitude)
       : null;
 
+  const cycleMapStyle = () => {
+    setMapStyle((prev) => (prev === 'dark' ? 'light' : prev === 'light' ? 'satellite' : 'dark'));
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Vị trí & Love Battery</h1>
-          <p className="text-xs text-slate-500">
-            Chỉ chia sẻ khi bạn đồng ý • Mã hóa & bảo vệ theo cặp đôi
-          </p>
-        </div>
-        {distanceKm !== null && (
-          <span className="px-3 py-1 rounded-full bg-[#ebf0ec] text-fern-600 text-xs font-semibold">
-            Cách nhau {distanceKm.toFixed(1)} km
-          </span>
-        )}
-      </div>
+      {/* Bump-style Immersive Map Container */}
+      <div
+        className={`relative rounded-3xl overflow-hidden border border-rose-100 dark:border-[#232926] shadow-card ${
+          mapStyle === 'dark' ? 'bump-dark-tiles' : ''
+        }`}
+      >
+        <div ref={mapContainerRef} className="h-[430px] sm:h-[480px] w-full z-10" />
 
-      {/* Interactive Map */}
-      <Card padded={false} className="overflow-hidden">
-        <div ref={mapContainerRef} className="h-72 sm:h-80 w-full z-10" />
-        <div className="p-3.5 border-t border-[#e8eae6] dark:border-[#232926] flex flex-wrap gap-2 items-center justify-between">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              loading={updatingLoc}
-              onClick={() => updateCurrentLocation('continuous')}
+        {/* Top Floating HUD */}
+        <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+          <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur-md text-white text-xs font-medium shadow-lg">
+            <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+            {distanceKm !== null ? (
+              <span>Cách nhau {distanceKm.toFixed(1)} km</span>
+            ) : (
+              <span>Bump Live Map</span>
+            )}
+          </div>
+
+          <button
+            onClick={cycleMapStyle}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur-md text-white text-xs font-medium shadow-lg hover:bg-slate-900"
+          >
+            <Layers className="h-3.5 w-3.5 text-rose-400" />
+            {mapStyle === 'dark' ? 'Bản đồ tối' : mapStyle === 'light' ? 'Bản đồ sáng' : 'Vệ tinh'}
+          </button>
+        </div>
+
+        {/* Bottom Floating Bump Dock */}
+        <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+          {/* Quick Avatar Focus Pills */}
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              onClick={() => flyTo(myLoc)}
+              disabled={!myLoc}
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-2xl bg-slate-900/85 backdrop-blur-md text-white text-xs shadow-lg disabled:opacity-60"
             >
-              <Navigation className="h-4 w-4" />
+              <Avatar src={profile?.avatar_url} name={profile?.display_name} size="sm" />
+              <span className="font-medium">Bạn</span>
+            </button>
+            <button
+              onClick={() => flyTo(partnerLoc)}
+              disabled={!partnerLoc}
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-2xl bg-slate-900/85 backdrop-blur-md text-white text-xs shadow-lg disabled:opacity-60"
+            >
+              <Avatar src={partner?.avatar_url} name={partner?.display_name} size="sm" />
+              <span className="font-medium">{partner?.display_name || 'Người thương'}</span>
+            </button>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="pointer-events-auto flex flex-wrap gap-1.5">
+            <Button size="sm" loading={updatingLoc} onClick={() => updateCurrentLocation('continuous')}>
+              <Navigation className="h-3.5 w-3.5" />
               Cập nhật vị trí
             </Button>
             <Button
@@ -353,36 +468,36 @@ export const LocationPage: React.FC = () => {
               loading={updatingLoc}
               onClick={() => updateCurrentLocation('temporary')}
             >
-              <Clock className="h-4 w-4" />
-              Chia sẻ 1 giờ
+              <Clock className="h-3.5 w-3.5" />
+              1 giờ
             </Button>
             {mySession?.is_sharing && (
               <Button size="sm" variant="soft" onClick={stopSharing}>
-                <PauseCircle className="h-4 w-4" />
+                <PauseCircle className="h-3.5 w-3.5" />
                 Tạm dừng
               </Button>
             )}
           </div>
-          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-            <Shield className="h-3.5 w-3.5" />
-            {bgActive ? 'Chạy nền iOS/Android đang bật' : 'Opt-in GPS'}
-          </span>
         </div>
-      </Card>
+      </div>
 
-      {/* Partner & Self Status + Love Battery */}
+      {/* Partner & Self Status + Love Battery Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Card className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-fern-600">Bạn</span>
-            <MapPin className="h-4 w-4 text-fern-600" />
+            <span className="text-xs font-semibold text-rose-500 flex items-center gap-1.5">
+              <MapPin className="h-4 w-4" />
+              Bạn
+            </span>
+            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <Shield className="h-3 w-3" />
+              {bgActive ? 'Chạy nền đang bật' : 'Opt-in GPS'}
+            </span>
           </div>
           <p className="text-xs text-slate-500">
-            {myLoc
-              ? `Cập nhật ${formatRelativeVi(myLoc.recorded_at)}`
-              : 'Chưa chia sẻ vị trí hiện tại'}
+            {myLoc ? `Cập nhật ${formatRelativeVi(myLoc.recorded_at)}` : 'Chưa chia sẻ vị trí hiện tại'}
           </p>
-          <div className="pt-2 border-t border-[#e8eae6] dark:border-[#232926] flex items-center justify-between text-xs">
+          <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
               {myBattery?.charging ? (
                 <BatteryCharging className="h-4 w-4 text-emerald-500" />
@@ -401,17 +516,17 @@ export const LocationPage: React.FC = () => {
 
         <Card className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-500">
+            <span className="text-xs font-semibold text-rose-500 flex items-center gap-1.5">
+              <MapPin className="h-4 w-4" />
               {partner?.display_name || 'Người thương'}
             </span>
-            <MapPin className="h-4 w-4 text-rose-500" />
           </div>
           <p className="text-xs text-slate-500">
             {partnerLoc
               ? `Cập nhật ${formatRelativeVi(partnerLoc.recorded_at)}`
               : 'Chưa có dữ liệu vị trí'}
           </p>
-          <div className="pt-2 border-t border-[#e8eae6] dark:border-[#232926] flex items-center justify-between text-xs">
+          <div className="pt-2 border-t border-rose-100 dark:border-[#232926] flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
               {partnerBattery?.is_charging ? (
                 <BatteryCharging className="h-4 w-4 text-emerald-500" />

@@ -56,4 +56,26 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+  .bump-dark-tiles .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%);
+  }
+}
+
+@keyframes bumpPulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.bump-marker-pulse {
+  animation: bumpPulse 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
