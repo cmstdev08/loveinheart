@@ -52,6 +52,21 @@ export const authService = {
   },
 
   async loadFullContext(userId: string) {
+    // Primary path: single server-verified RPC (avoids RLS/join edge cases)
+    const { data: rpcData, error: rpcError } = await supabase.rpc('get_my_couple_context');
+    if (!rpcError && rpcData) {
+      const ctx = rpcData as {
+        profile: Profile | null;
+        userSettings: UserSettings | null;
+        isAdmin: boolean;
+        couple: Couple | null;
+        partner: Profile | null;
+        coupleSettings: CoupleSettings | null;
+      };
+      return ctx;
+    }
+
+    // Fallback path: direct table queries
     const [profileRes, settingsRes, adminRes, memberRes] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
       supabase.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),

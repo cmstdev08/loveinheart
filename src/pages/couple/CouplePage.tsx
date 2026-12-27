@@ -52,6 +52,7 @@ export const CouplePage: React.FC<{ onRefreshContext: (uid: string) => Promise<v
       await onRefreshContext(user.id);
     } catch (err) {
       addToast({ title: 'Không thể tạo mã', description: (err as Error).message, variant: 'error' });
+      await onRefreshContext(user.id);
     } finally {
       setLoading(false);
     }
